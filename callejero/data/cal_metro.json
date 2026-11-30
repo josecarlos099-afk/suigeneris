@@ -1,0 +1,213 @@
+{
+ "lineas": {
+  "L1": {
+   "nombre": "Línea 1",
+   "color": "#e11d48"
+  },
+  "L2": {
+   "nombre": "Línea 2",
+   "color": "#2563eb"
+  }
+ },
+ "estaciones": [
+  {
+   "n": "Atarazanas",
+   "calle": "Alameda Principal (junto al Mercado de Atarazanas)",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.717604,
+   "lng": -4.423512,
+   "L1": 0
+  },
+  {
+   "n": "Guadalmedina",
+   "calle": "Armengual de la Mota, esquina con Plaza del Poeta Manuel Alcántara (accesos: Av. de la Aurora–Glorieta Albert Camus; Callejones del Perchel)",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.715985,
+   "lng": -4.429699,
+   "L1": 1
+  },
+  {
+   "n": "El Perchel-María Zambrano",
+   "calle": "Calle Explanada de la Estación, esquina con Calle Mendívil (3 entradas: Explanada de la Estación-Mendívil, Roger de Flor, y Vialía)",
+   "lineas": [
+    "L1",
+    "L2"
+   ],
+   "lat": 36.712795,
+   "lng": -4.432426,
+   "L1": 2,
+   "L2": 0
+  },
+  {
+   "n": "La Unión",
+   "calle": "Calle Santa Marta",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.7107,
+   "lng": -4.440112,
+   "L1": 3
+  },
+  {
+   "n": "Barbarela",
+   "calle": "Avenida de Juan XXIII, esquina con Av. Ortega y Gasset (junto al CPE San José Obrero)",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.711686,
+   "lng": -4.446111,
+   "L1": 4
+  },
+  {
+   "n": "Carranque",
+   "calle": "Calle Virgen de la Cabeza esquina con Calle Cómpeta (frente al CEE Santa Rosa de Lima)",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.718617,
+   "lng": -4.449102,
+   "L1": 5
+  },
+  {
+   "n": "Portada Alta",
+   "calle": "Calle Cómpeta a la altura de Calle Soliva (frente al IES Portada Alta)",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.719347,
+   "lng": -4.453026,
+   "L1": 6
+  },
+  {
+   "n": "Ciudad de la Justicia",
+   "calle": "Bulevar Louis Pasteur, intersección con Av. Gregorio Prieto",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.71802,
+   "lng": -4.463381,
+   "L1": 7,
+   "superficie": true
+  },
+  {
+   "n": "Universidad",
+   "calle": "Bulevar Louis Pasteur, entre la Biblioteca General y la Facultad de Medicina",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.717039,
+   "lng": -4.4722,
+   "L1": 8,
+   "superficie": true
+  },
+  {
+   "n": "Clínico",
+   "calle": "Bulevar Louis Pasteur, a la altura del Hospital Universitario Virgen de la Victoria",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.716555,
+   "lng": -4.478582,
+   "L1": 9,
+   "superficie": true
+  },
+  {
+   "n": "El Cónsul",
+   "calle": "Prolongación del Bulevar Louis Pasteur, junto a la glorieta de la Av. Jenofonte",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.717325,
+   "lng": -4.484012,
+   "L1": 10,
+   "superficie": true
+  },
+  {
+   "n": "Paraninfo",
+   "calle": "Prolongación del Bulevar Louis Pasteur, intersección Av. Dolores Rodríguez de Aragón y Rafael Puertas Tricas",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.717994,
+   "lng": -4.488701,
+   "L1": 11,
+   "superficie": true
+  },
+  {
+   "n": "Andalucía Tech",
+   "calle": "Prolongación del Bulevar Louis Pasteur, junto a Francisco Trujillo Villanueva",
+   "lineas": [
+    "L1"
+   ],
+   "lat": 36.718802,
+   "lng": -4.494418,
+   "L1": 12,
+   "superficie": true
+  },
+  {
+   "n": "La Isla",
+   "calle": "Calle Velasco, intersección con Héroe de Sostoa (junto al puente de Juan Pablo II)",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.707889,
+   "lng": -4.43549,
+   "L2": 1
+  },
+  {
+   "n": "Princesa-Huelin",
+   "calle": "Calle Héroe de Sostoa, entre Marqués de Valdeflores y Avda. Juan XXIII",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.704068,
+   "lng": -4.44031,
+   "L2": 2
+  },
+  {
+   "n": "El Torcal",
+   "calle": "Avda. de Velázquez, entre Calle Acanto y Avda. Manuel Torres",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.699526,
+   "lng": -4.446088,
+   "L2": 3
+  },
+  {
+   "n": "La Luz-La Paz",
+   "calle": "Avda. de Velázquez (entre Avda. la Luz y carril del Conde; y frente a Calle Beethoven)",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.695416,
+   "lng": -4.451313,
+   "L2": 4
+  },
+  {
+   "n": "Puerta Blanca",
+   "calle": "Avda. de Velázquez (a la altura de Juan Martínez Montañés; y entre Ntra. Sra. de las Candelas y Buenos Aires)",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.691796,
+   "lng": -4.455917,
+   "L2": 5
+  },
+  {
+   "n": "Palacio de los Deportes",
+   "calle": "Calle Miguel Mérida Nicolich, intersección con Lexicografía María Moliner (frente al Hospital Quirón, junto al Palacio de los Deportes José María Martín Carpena)",
+   "lineas": [
+    "L2"
+   ],
+   "lat": 36.684562,
+   "lng": -4.458314,
+   "L2": 6
+  }
+ ],
+ "nota": "L1 (roja): Atarazanas–Andalucía Tech, 13 estaciones (en superficie desde Universidad hasta Andalucía Tech). L2 (azul): El Perchel–Palacio de los Deportes. El Perchel-María Zambrano = Intercambiador Metropolitano (AVE, Cercanías, autobuses)."
+}

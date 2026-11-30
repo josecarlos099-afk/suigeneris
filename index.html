@@ -1016,6 +1016,7 @@ window.renderCallejero = () => {
             <button class="cal-modo-btn" data-m="enlaces" onclick="calSetModo('enlaces')">🔗 Enlaces</button>
             <button class="cal-modo-btn" data-m="puntos" onclick="calSetModo('puntos')">📍 Puntos</button>
             <button class="cal-modo-btn" data-m="recorridos" onclick="calSetModo('recorridos')">🧭 Recorridos</button>
+            <button class="cal-modo-btn" data-m="metro" onclick="calSetModo('metro')">🚇 Metro</button>
           </div>
           <select id="cal-distrito" class="cal-sel" onchange="calSetDistrito(this.value)"><option value="">🏙️ Toda Málaga</option></select>
           <input id="cal-buscar" class="cal-sel" placeholder="🔎 Buscar calle…" oninput="calBuscar(this.value)" style="min-width:150px">
@@ -1230,6 +1231,7 @@ window.calSetModo=async (m)=>{
   calModo=m; calSel=null; calSel2=null; calSelY=null; calOrdenSet.clear(); calLimpiarMarcadores();
   calRecLimpiarMarcas();
   document.querySelectorAll('.cal-modo-btn').forEach(b=>b.classList.toggle('active', b.dataset.m===m));
+  calMetroBorrar();
   if(calMap) calMap.data.setStyle(calEstiloVia);
   // Capa de barrios: visible solo en modo Barrios
   if(m==='barrios'){ await calCargarBarrios(); await calCargarViaBarrio(); if(calBarriosLayer) calBarriosLayer.setMap(calMap); }
@@ -1255,6 +1257,10 @@ window.calSetModo=async (m)=>{
   else if(m==='recorridos'){ calAciertos=0; calFallos=0;
     if(barra) barra.innerHTML='🧭 <b>Recorridos</b>: escribe o toca origen y destino (o aleatorio) y ábrelo en Google Maps.';
     await calCargarPuntos(); calRecReset();
+  }
+  else if(m==='metro'){ calAciertos=0; calFallos=0;
+    if(barra) barra.innerHTML='🚇 <b>Metro</b>: líneas y estaciones. Toca una estación para ver su calle.';
+    await calCargarMetro(); calMetroDibujar(); calMetroMenu();
   }
 };
 
@@ -1320,6 +1326,65 @@ window.calRecBuscar=(q)=>{
     : '<div style="padding:6px 8px;font-size:12px;color:#94a3b8">sin resultados</div>';
 };
 window.calRecElegirBusqueda=(i)=>{ const r=calRecResultados[i]; if(r) calRecSet({lat:r.lat,lng:r.lng,nom:r.nom}); };
+
+// ============ MODO METRO ============
+let calMetro=null, calMetroMarkers=[], calMetroLines=[], calMetroObj=null;
+async function calCargarMetro(){ if(calMetro) return calMetro; try{ const r=await fetch('callejero/data/cal_metro.json'); calMetro=await r.json(); }catch(e){ calMetro={estaciones:[],lineas:{}}; } return calMetro; }
+function calMetroBorrar(){ calMetroMarkers.forEach(m=>m.setMap(null)); calMetroMarkers=[]; calMetroLines.forEach(l=>l.setMap(null)); calMetroLines=[]; }
+function calMetroDibujar(){
+  calMetroBorrar(); if(!calMetro) return;
+  const est=calMetro.estaciones.filter(s=>s.lat);
+  ['L1','L2'].forEach(ln=>{
+    const pts=est.filter(s=>s[ln]!=null).sort((a,b)=>a[ln]-b[ln]).map(s=>({lat:s.lat,lng:s.lng}));
+    if(pts.length>1) calMetroLines.push(new google.maps.Polyline({path:pts, strokeColor:(calMetro.lineas[ln]||{}).color||'#888', strokeOpacity:0.9, strokeWeight:5, zIndex:22, clickable:false, map:calMap}));
+  });
+  est.forEach(s=>{
+    const color = s.lineas.length>1 ? '#111827' : (calMetro.lineas[s.lineas[0]]||{}).color||'#888';
+    const m=new google.maps.Marker({position:{lat:s.lat,lng:s.lng}, map:calMap, zIndex:23, title:s.n,
+      icon:{path:google.maps.SymbolPath.CIRCLE, scale:7, fillColor:'#fff', fillOpacity:1, strokeColor:color, strokeWeight:3}});
+    m.addListener('click',()=>calMetroClick(s));
+    calMetroMarkers.push(m);
+  });
+  const b=new google.maps.LatLngBounds(); est.forEach(s=>b.extend({lat:s.lat,lng:s.lng})); if(est.length) calMap.fitBounds(b,60);
+}
+function _metroLineasHtml(s){ return s.lineas.map(l=>`<span style="background:${(calMetro.lineas[l]||{}).color||'#888'};color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:4px">${(calMetro.lineas[l]||{}).nombre||l}</span>`).join(''); }
+function calMetroClick(s){
+  calSetInfo(`<div class="cal-ficha"><div class="cal-ficha-nom">🚇 ${s.n}</div>
+    <div style="margin:5px 0">${_metroLineasHtml(s)}</div>
+    <div style="font-size:12px;margin-top:4px">📍 <b>${s.calle||'—'}</b></div>
+    <button class="btn-sm" style="margin-top:8px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calMetroMenu()">⬅︎ Menú</button></div>`);
+}
+window.calMetroMenu=()=>{
+  const n=(calMetro&&calMetro.estaciones.filter(s=>s.lat).length)||0;
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:13px;margin-bottom:6px">🚇 <b>Metro de Málaga</b> · ${n} estaciones</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">${(calMetro&&calMetro.nota)||''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calMetroDibujar()">🗺️ Ver todas</button>
+      <button class="btn-sm" style="background:#D4500A;color:#fff" onclick="calMetroQuiz()">❓ ¿Qué estación es?</button>
+    </div></div>`);
+};
+window.calMetroQuiz=()=>{
+  const est=calMetro.estaciones.filter(s=>s.lat); if(est.length<4) return;
+  const obj=est[Math.floor(Math.random()*est.length)]; calMetroObj=obj;
+  const ops=[obj]; while(ops.length<4){ const c=est[Math.floor(Math.random()*est.length)]; if(!ops.includes(c)) ops.push(c); }
+  ops.sort(()=>Math.random()-0.5);
+  calMap.panTo({lat:obj.lat,lng:obj.lng}); if(calMap.getZoom()<15) calMap.setZoom(16);
+  // resalta la estación objetivo
+  calMetroMarkers.forEach(m=>{ if(m.getTitle()===obj.n) m.setIcon({path:google.maps.SymbolPath.CIRCLE, scale:11, fillColor:'#00e5ff', fillOpacity:1, strokeColor:'#fff', strokeWeight:3}); });
+  const bot=ops.map(o=>`<button class="btn-sm" style="display:block;width:100%;text-align:left;margin:3px 0;background:rgba(255,255,255,0.08);color:#e5e7eb" onclick="calMetroResp('${o.n.replace(/'/g,"\\'")}')">${o.n}</button>`).join('');
+  calSetInfo(`<div class="cal-ficha"><div style="font-size:13px;margin-bottom:6px">¿Qué estación es la resaltada (cian)?</div>${bot}</div>`);
+};
+window.calMetroResp=(nom)=>{
+  const bien = calMetroObj && nom===calMetroObj.n;
+  calMetroDibujar();
+  calSetInfo(`<div class="cal-ficha"><div style="font-size:14px;font-weight:700;color:${bien?'#22c55e':'#ef4444'}">${bien?'✅ ¡Correcto!':'❌ Era '+(calMetroObj?calMetroObj.n:'')}</div>
+    <div style="font-size:12px;margin-top:4px">📍 ${calMetroObj?calMetroObj.calle:''}</div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button class="btn-sm" style="background:#D4500A;color:#fff" onclick="calMetroQuiz()">Otra ▶</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calMetroMenu()">⬅︎ Menú</button>
+    </div></div>`);
+};
 window.calRecGoogle=()=>{
   if(!calRecOrigen||!calRecDestino) return;
   const o=calRecOrigen, d=calRecDestino;
