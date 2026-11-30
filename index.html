@@ -1252,8 +1252,8 @@ window.calSetModo=async (m)=>{
     await calCargarPuntos(); if(!calPuntoCats && calPuntos) calPuntoCats=new Set(calPuntos.map(p=>p.cat)); calCrearMarcadoresPuntos(); calMostrarPuntos(true); calPuntosMenu();
   }
   else if(m==='recorridos'){ calAciertos=0; calFallos=0;
-    if(barra) barra.innerHTML='🧭 <b>Recorridos</b>: elige origen y destino (o aleatorio) y ábrelo en Google Maps.';
-    calRecReset();
+    if(barra) barra.innerHTML='🧭 <b>Recorridos</b>: escribe o toca origen y destino (o aleatorio) y ábrelo en Google Maps.';
+    await calCargarPuntos(); calRecReset();
   }
 };
 
@@ -1292,12 +1292,33 @@ function calRecMarcar(pt, tipo){
   });
   calRecMarkers.push(m);
 }
-function calRecPunto(latLng){
-  const pt={lat:latLng.lat(), lng:latLng.lng(), nom:_nombreCercano(latLng)};
+function _normTxt(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function _viaLatLng(cod){
+  const f=calFeatIndex[cod]; if(!f||!f.geometry) return null;
+  const g=f.geometry; const ln=(g.type==='MultiLineString'?g.coordinates[0]:g.coordinates);
+  if(!ln||!ln.length) return null; const mid=ln[Math.floor(ln.length/2)]; return {lat:mid[1], lng:mid[0]};
+}
+function calRecSet(pt){
   if(calRecPaso!=='destino'){ calRecLimpiarMarcas(); calRecOrigen=pt; calRecDestino=null; calRecMarcar(pt,'origen'); calRecPaso='destino'; }
   else { calRecDestino=pt; calRecMarcar(pt,'destino'); calRecPaso='listo'; }
+  if(calMap) calMap.panTo({lat:pt.lat,lng:pt.lng});
   calRecPanel();
 }
+function calRecPunto(latLng){ calRecSet({lat:latLng.lat(), lng:latLng.lng(), nom:_nombreCercano(latLng)}); }
+let calRecResultados=[];
+window.calRecBuscar=(q)=>{
+  const cont=document.getElementById('cal-rec-res'); if(!cont) return;
+  q=(q||'').trim();
+  if(q.length<3){ cont.innerHTML=''; calRecResultados=[]; return; }
+  const nq=_normTxt(q); const res=[]; const vistos=new Set();
+  if(calPuntos) for(const p of calPuntos){ if(res.length>=8) break; if(p.lat && _normTxt(p.n).includes(nq)){ res.push({t:'📍',nom:p.n,lat:p.lat,lng:p.lng}); } }
+  if(res.length<8 && calRaw) for(const v of calRaw){ if(res.length>=8) break; if(vistos.has(v.n)) continue; if(_normTxt(v.n).includes(nq)){ const ll=_viaLatLng(v.cod); if(ll){ res.push({t:'🛣️',nom:v.n,lat:ll.lat,lng:ll.lng}); vistos.add(v.n); } } }
+  calRecResultados=res;
+  cont.innerHTML = res.length
+    ? res.map((r,i)=>`<div onclick="calRecElegirBusqueda(${i})" style="padding:6px 8px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px">${r.t} ${r.nom}</div>`).join('')
+    : '<div style="padding:6px 8px;font-size:12px;color:#94a3b8">sin resultados</div>';
+};
+window.calRecElegirBusqueda=(i)=>{ const r=calRecResultados[i]; if(r) calRecSet({lat:r.lat,lng:r.lng,nom:r.nom}); };
 window.calRecGoogle=()=>{
   if(!calRecOrigen||!calRecDestino) return;
   const o=calRecOrigen, d=calRecDestino;
@@ -1328,7 +1349,10 @@ function calRecPanel(){
   const btnG = calRecPaso==='listo' ? `<button class="btn-sm" style="background:#D4500A;color:#fff" onclick="calRecGoogle()">🗺️ Abrir en Google Maps</button>`:'';
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:13px;margin-bottom:6px">🧭 <b>Recorridos</b></div>
-    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">${pasoTxt}</div>
+    <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px">${pasoTxt}</div>
+    <input id="cal-rec-busca" oninput="calRecBuscar(this.value)" placeholder="🔎 escribe una calle o un punto…" autocomplete="off"
+      style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:12.5px">
+    <div id="cal-rec-res" style="max-height:28vh;overflow:auto;margin:4px 0 8px;border-radius:8px;background:rgba(0,0,0,0.15)"></div>
     ${oLine}${dLine}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${btnG}

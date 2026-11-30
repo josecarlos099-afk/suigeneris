@@ -1,0 +1,42 @@
+{
+ "central": {
+  "parque": "Central",
+  "zona": "Central",
+  "apoya": [
+   "zona11",
+   "zona21",
+   "zona2"
+  ]
+ },
+ "zona11": {
+  "parque": "Mayorazgo",
+  "zona": "Zona 11",
+  "apoya": [
+   "central"
+  ]
+ },
+ "zona21": {
+  "parque": "Teatinos",
+  "zona": "Zona 21",
+  "apoya": [
+   "zona22",
+   "zona2"
+  ]
+ },
+ "zona2": {
+  "parque": "Moliere (Carretera de Cádiz)",
+  "zona": "Zona 2",
+  "apoya": [
+   "zona21",
+   "zona22"
+  ]
+ },
+ "zona22": {
+  "parque": "Churriana",
+  "zona": "Zona 22",
+  "apoya": [
+   "zona21",
+   "zona2"
+  ]
+ }
+}
