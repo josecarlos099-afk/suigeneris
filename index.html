@@ -1021,6 +1021,7 @@ window.renderCallejero = () => {
           <input id="cal-buscar" class="cal-sel" placeholder="🔎 Buscar calle…" oninput="calBuscar(this.value)" style="min-width:150px">
           <button class="cal-modo-btn" onclick="calIrTodaMalaga()" title="Ver toda Málaga">🗺️</button>
           <button class="cal-modo-btn" id="cal-nombres-btn" onclick="calToggleNombres()" title="Mostrar u ocultar los nombres oficiales de las calles (aparecen al ampliar)">🔤 Ver calles</button>
+          <button class="cal-modo-btn" id="cal-sentidos-btn" onclick="calToggleSentidos()" title="Mostrar el sentido de circulación de las calles (flechas). Aparecen al acercar.">➡️ Sentidos</button>
           ${isAdmin?'<span class="cal-admin-nota">👁️ Vista admin · módulo en obras</span>':''}
         </div>
         <div id="cal-barra-info" class="cal-barra-info"></div>
@@ -1377,6 +1378,54 @@ window.calToggleNombres=()=>{
   if(b){ b.textContent = calNombres ? '🔤 Ver calles ✓' : '🔤 Ver calles'; b.classList.toggle('active', calNombres); }
   if(calMap) calMap.data.setStyle(calEstiloVia);
   calRefrescarNombres();
+};
+
+// ====== SENTIDOS DE CIRCULACIÓN (OpenStreetMap) ======
+let calSentidosOn=false, calSentidosData=null, calSentidosLines=[], calSentidosIdle=null;
+async function calCargarSentidos(){
+  if(calSentidosData) return calSentidosData;
+  try{
+    const r=await fetch('callejero/data/cal_sentidos.geojson'); const gj=await r.json();
+    (gj.features||[]).forEach(f=>{ const cs=f.geometry.coordinates; let a=90,b=-90,c=180,e=-180;
+      for(const p of cs){ if(p[1]<a)a=p[1]; if(p[1]>b)b=p[1]; if(p[0]<c)c=p[0]; if(p[0]>e)e=p[0]; } f._bb=[a,b,c,e]; });
+    calSentidosData=gj;
+  }catch(err){ calSentidosData={features:[]}; }
+  return calSentidosData;
+}
+function calSentidosBorrar(){ calSentidosLines.forEach(l=>l.setMap(null)); calSentidosLines=[]; }
+function calSentidosRedibujar(){
+  if(!calSentidosOn || !calSentidosData || !calMap) return;
+  calSentidosBorrar();
+  if(calMap.getZoom() < 15) return;
+  const bd=calMap.getBounds(); if(!bd) return;
+  const sw=bd.getSouthWest(), ne=bd.getNorthEast(), s=sw.lat(), n=ne.lat(), w=sw.lng(), e=ne.lng();
+  let cnt=0;
+  for(const f of calSentidosData.features){
+    const bb=f._bb; if(!bb) continue;
+    if(bb[1]<s||bb[0]>n||bb[3]<w||bb[2]>e) continue;
+    const path=f.geometry.coordinates.map(c=>({lat:c[1],lng:c[0]}));
+    const uni=f.properties.d==='u'; const color=uni?'#f97316':'#38bdf8';
+    const icons = uni
+      ? [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2.2, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'24px', repeat:'110px'}]
+      : [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:1.7, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'22px', repeat:'130px'},
+         {icon:{path:google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale:1.7, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'88px', repeat:'130px'}];
+    calSentidosLines.push(new google.maps.Polyline({path, strokeColor:color, strokeOpacity:0.5, strokeWeight:2.5, icons, zIndex:25, clickable:false, map:calMap}));
+    if(++cnt>1200) break;
+  }
+}
+window.calToggleSentidos=async ()=>{
+  calSentidosOn=!calSentidosOn;
+  const btn=$('cal-sentidos-btn');
+  if(btn){ btn.textContent = calSentidosOn?'➡️ Sentidos ✓':'➡️ Sentidos'; btn.classList.toggle('active', calSentidosOn); }
+  const barra=$('cal-barra-info');
+  if(calSentidosOn){
+    await calCargarSentidos(); calSentidosRedibujar();
+    if(!calSentidosIdle) calSentidosIdle=calMap.addListener('idle', calSentidosRedibujar);
+    if(barra) barra.innerHTML='➡️ <b>Sentidos</b>: → sentido único (naranja), ↔ doble (azul). Acércate para verlos. <span style="opacity:.6">© OpenStreetMap</span>';
+  } else {
+    calSentidosBorrar();
+    if(calSentidosIdle){ google.maps.event.removeListener(calSentidosIdle); calSentidosIdle=null; }
+  }
 };
 // Puntos de etiqueta (ancla + ángulo) a lo largo de una vía. En calles largas
 // el nombre se repite cada ~350 m para que no se pierda.
