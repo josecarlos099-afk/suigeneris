@@ -24,11 +24,13 @@
    "n": "Guadalmedina",
    "calle": "Armengual de la Mota, esquina con Plaza del Poeta Manuel Alcántara (accesos: Av. de la Aurora–Glorieta Albert Camus; Callejones del Perchel)",
    "lineas": [
-    "L1"
+    "L1",
+    "L2"
    ],
    "lat": 36.715985,
    "lng": -4.429699,
-   "L1": 1
+   "L1": 1,
+   "L2": 0
   },
   {
    "n": "El Perchel-María Zambrano",
@@ -40,7 +42,7 @@
    "lat": 36.712795,
    "lng": -4.432426,
    "L1": 2,
-   "L2": 0
+   "L2": 1
   },
   {
    "n": "La Unión",
@@ -156,7 +158,7 @@
    ],
    "lat": 36.707889,
    "lng": -4.43549,
-   "L2": 1
+   "L2": 2
   },
   {
    "n": "Princesa-Huelin",
@@ -166,7 +168,7 @@
    ],
    "lat": 36.704068,
    "lng": -4.44031,
-   "L2": 2
+   "L2": 3
   },
   {
    "n": "El Torcal",
@@ -176,7 +178,7 @@
    ],
    "lat": 36.699526,
    "lng": -4.446088,
-   "L2": 3
+   "L2": 4
   },
   {
    "n": "La Luz-La Paz",
@@ -186,7 +188,7 @@
    ],
    "lat": 36.695416,
    "lng": -4.451313,
-   "L2": 4
+   "L2": 5
   },
   {
    "n": "Puerta Blanca",
@@ -196,7 +198,7 @@
    ],
    "lat": 36.691796,
    "lng": -4.455917,
-   "L2": 5
+   "L2": 6
   },
   {
    "n": "Palacio de los Deportes",
@@ -206,8 +208,8 @@
    ],
    "lat": 36.684562,
    "lng": -4.458314,
-   "L2": 6
+   "L2": 7
   }
  ],
- "nota": "L1 (roja): Atarazanas–Andalucía Tech, 13 estaciones (en superficie desde Universidad hasta Andalucía Tech). L2 (azul): El Perchel–Palacio de los Deportes. El Perchel-María Zambrano = Intercambiador Metropolitano (AVE, Cercanías, autobuses)."
+ "nota": "L1 (roja): Atarazanas–Andalucía Tech, 13 estaciones (en superficie desde Universidad hasta Andalucía Tech). L2 (azul): Guadalmedina–Palacio de los Deportes. El Perchel-María Zambrano = Intercambiador Metropolitano (AVE, Cercanías, autobuses)."
 }
