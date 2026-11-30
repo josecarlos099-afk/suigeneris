@@ -1015,6 +1015,7 @@ window.renderCallejero = () => {
             <button class="cal-modo-btn" data-m="barrios" onclick="calSetModo('barrios')">🏘️ Barrios</button>
             <button class="cal-modo-btn" data-m="enlaces" onclick="calSetModo('enlaces')">🔗 Enlaces</button>
             <button class="cal-modo-btn" data-m="puntos" onclick="calSetModo('puntos')">📍 Puntos</button>
+            <button class="cal-modo-btn" data-m="recorridos" onclick="calSetModo('recorridos')">🧭 Recorridos</button>
           </div>
           <select id="cal-distrito" class="cal-sel" onchange="calSetDistrito(this.value)"><option value="">🏙️ Toda Málaga</option></select>
           <input id="cal-buscar" class="cal-sel" placeholder="🔎 Buscar calle…" oninput="calBuscar(this.value)" style="min-width:150px">
@@ -1050,6 +1051,7 @@ let calBarriosLayer=null, calBarriosCargado=false, calBarrios=[], calBarrioSel=n
 let calViaNombre={}, calBarrioNombre={}, calViaBarrio=null, calBarrioVias=null, calBarrioRespSet=null, calZoomT=null;
 let calBBoxIndex={}, calFeatIndex={}, calEnMapa=new Set();
 let calSel2=null, calSelY=null, calCruces=null, calParalelas=null, calExtremos=null, calEnlaceSet=null, calEnlaceObj=null, calEnlaceActividad='cruce', calEnlaceCorrecto=null;
+let calRuta=[], calRutaSet=new Set(), calRutaOrigen=null, calRutaDestino=null, calRutaMsg='', calRutaDestNom='', calRutaDestVia='';
 let calOrden=null, calOrdenCorrecto=[], calOrdenUser=[], calOrdenBaraja=[];
 let calOrdenMarkers=[], calOrdenSet=new Set();
 let calNombres=false, calLabelOverlay=null;
@@ -1203,6 +1205,14 @@ function calEstiloVia(feature){
   if(calSel===cod || calSelY===cod) return {strokeColor:'#00e5ff', strokeWeight:7, strokeOpacity:1, zIndex:20, visible:true};
   if(calSel2===cod) return {strokeColor:'#22ff66', strokeWeight:7, strokeOpacity:1, zIndex:19, visible:true};
   if(calOrdenSet.has(cod)) return {strokeColor:'#c084fc', strokeWeight:6, strokeOpacity:1, zIndex:18, visible:true};
+  if(calRutaSet.has(cod)){
+    const ult = calRuta.length && calRuta[calRuta.length-1]===cod;
+    const ini = calRuta.length && calRuta[0]===cod;
+    if(ult) return {strokeColor:'#00e5ff', strokeWeight:8, strokeOpacity:1, zIndex:21, visible:true};
+    if(ini) return {strokeColor:'#22ff66', strokeWeight:7, strokeOpacity:1, zIndex:20, visible:true};
+    return {strokeColor:'#D4500A', strokeWeight:7, strokeOpacity:1, zIndex:17, visible:true};
+  }
+  if(calRutaDestino===cod) return {strokeColor:'#facc15', strokeWeight:6, strokeOpacity:0.95, zIndex:16, visible:true};
   const col=calColores[cod];
   if(col) return {strokeColor:col, strokeWeight:4, strokeOpacity:0.95, zIndex:10, visible:true};
   // En modo Barrios las calles se atenúan para que destaquen las zonas
@@ -1217,6 +1227,7 @@ function calEstiloVia(feature){
 
 window.calSetModo=async (m)=>{
   calModo=m; calSel=null; calSel2=null; calSelY=null; calOrdenSet.clear(); calLimpiarMarcadores();
+  calRuta=[]; calRutaSet.clear(); calRutaOrigen=null; calRutaDestino=null; calRutaMsg='';
   document.querySelectorAll('.cal-modo-btn').forEach(b=>b.classList.toggle('active', b.dataset.m===m));
   if(calMap) calMap.data.setStyle(calEstiloVia);
   // Capa de barrios: visible solo en modo Barrios
@@ -1240,6 +1251,10 @@ window.calSetModo=async (m)=>{
     if(barra) barra.innerHTML='📍 <b>Puntos de interés</b>: monumentos, mercados, colegios, consulados…';
     await calCargarPuntos(); if(!calPuntoCats && calPuntos) calPuntoCats=new Set(calPuntos.map(p=>p.cat)); calCrearMarcadoresPuntos(); calMostrarPuntos(true); calPuntosMenu();
   }
+  else if(m==='recorridos'){ calAciertos=0; calFallos=0;
+    if(barra) barra.innerHTML='🧭 <b>Recorridos</b>: traza una ruta tocando calles que se toquen, una tras otra.';
+    await calCargarEnlaces(); calRecorridoPanel();
+  }
 };
 
 // Clic directo sobre una calle (feature de Google)
@@ -1260,6 +1275,117 @@ function calClickMapa(ev){
 function calElegir(cod, nom){
   if(calModo==='estudiar'){ calSel=cod; calMap.data.setStyle(calEstiloVia); calInfoEstudiar(cod, nom); }
   else if(calModo==='localiza'){ calComprobarLocaliza(cod, nom); }
+  else if(calModo==='recorridos'){ calRecorridoClick(cod, nom); }
+}
+
+// ============ MODO RECORRIDOS ============
+function _distM(a,b){ // metros entre [lng,lat] y [lng,lat]
+  const R=6371000, toR=Math.PI/180;
+  const dLat=(b[1]-a[1])*toR, dLng=(b[0]-a[0])*toR, la1=a[1]*toR, la2=b[1]*toR;
+  const x=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function _viaLong(cod){
+  const f=calFeatIndex[cod]; if(!f||!f.geometry) return 0;
+  const g=f.geometry; const lines = g.type==='MultiLineString'? g.coordinates : [g.coordinates];
+  let tot=0; for(const ln of lines){ for(let i=1;i<ln.length;i++) tot+=_distM(ln[i-1],ln[i]); }
+  return tot;
+}
+function _fmtDist(m){ return m>=1000 ? (m/1000).toFixed(2)+' km' : Math.round(m)+' m'; }
+function calRutaFlash(msg){
+  calRutaMsg=msg; calRecorridoPanel();
+  setTimeout(()=>{ if(calRutaMsg===msg){ calRutaMsg=''; calRecorridoPanel(); } }, 2800);
+}
+function calRecorridoClick(cod, nom){
+  if(calRutaSet.has(cod)){
+    if(calRuta[calRuta.length-1]===cod) return;
+    calRutaFlash('Esa calle ya está en el recorrido.'); return;
+  }
+  if(calRuta.length){
+    const last=calRuta[calRuta.length-1];
+    const vecinos=(calCruces&&calCruces[last])||[];
+    if(!vecinos.includes(cod)){
+      calRutaFlash('⚠️ «'+(calViaNombre[cod]||nom||'esa calle')+'» no enlaza con «'+(calViaNombre[last]||'la anterior')+'». Toca una calle que la toque.');
+      return;
+    }
+  }
+  calRuta.push(cod); calRutaSet.add(cod); calRutaMsg='';
+  calAsegurarVia(cod); calMap.data.setStyle(calEstiloVia);
+  // ¿llegó al destino (modo propuesto)?
+  if(calRutaDestino && cod===calRutaDestino){ calRecorridoPanel(); return; }
+  calRecorridoPanel();
+}
+window.calRutaDeshacer=()=>{
+  if(!calRuta.length) return;
+  const cod=calRuta.pop(); calRutaSet.delete(cod); calRutaMsg='';
+  calMap.data.setStyle(calEstiloVia); calRecorridoPanel();
+};
+window.calRutaReiniciar=()=>{
+  calRuta=[]; calRutaSet.clear(); calRutaMsg='';
+  calMap.data.setStyle(calEstiloVia); calRecorridoPanel();
+};
+window.calRutaNueva=()=>{ calRutaDestino=null; calRutaOrigen=null; window.calRutaReiniciar(); };
+window.calRutaPropuesto=async ()=>{
+  await calCargarPuntos();
+  if(!calPuntos || !calPuntos.length){ calRutaFlash('No hay puntos cargados.'); return; }
+  const bomb=calPuntos.filter(p=>p.cat==='bomberos');
+  const dest=calPuntos.filter(p=>p.cat!=='bomberos');
+  if(!bomb.length || !dest.length) return;
+  const o=bomb[Math.floor(Math.random()*bomb.length)];
+  const d=dest[Math.floor(Math.random()*dest.length)];
+  const vo=calCercana(new google.maps.LatLng(o.lat,o.lng));
+  const vd=calCercana(new google.maps.LatLng(d.lat,d.lng));
+  if(!vo.v || !vd.v){ calRutaFlash('No encuentro las calles de salida/llegada.'); return; }
+  calRuta=[vo.v.cod]; calRutaSet=new Set([vo.v.cod]);
+  calRutaOrigen=o; calRutaDestino=vd.v.cod; calRutaMsg='';
+  calRutaDestNom=d.n; calRutaDestVia=vd.v.n;
+  calAsegurarVia(vo.v.cod); calAsegurarVia(vd.v.cod);
+  calMap.data.setStyle(calEstiloVia); if(vo.v.bbox) calIrBBox(vo.v.bbox);
+  calRecorridoPanel();
+};
+window.calRutaTerminar=()=>{
+  if(calRuta.length<2){ calRutaFlash('Traza al menos dos calles.'); return; }
+  const total=calRuta.reduce((s,c)=>s+_viaLong(c),0);
+  const lista=calRuta.map((c,i)=>`<div style="font-size:12px;margin:1px 0">${i+1}. ${calViaNombre[c]||('vía '+c)}</div>`).join('');
+  let cab='';
+  if(calRutaDestino){
+    const lleg = calRuta[calRuta.length-1]===calRutaDestino;
+    cab = lleg ? `<div style="color:#22c55e;font-weight:700;margin-bottom:4px">✅ ¡Has llegado a ${calRutaDestNom||'el destino'}!</div>`
+               : `<div style="color:#f59e0b;font-weight:700;margin-bottom:4px">⚠️ Aún no llegas a ${calRutaDestNom||'el destino'} (${calRutaDestVia||''}).</div>`;
+  }
+  calSetInfo(`<div class="cal-ficha">${cab}
+    <div style="font-size:13px"><b>Recorrido:</b> ${calRuta.length} calles · <b>${_fmtDist(total)}</b></div>
+    <div style="max-height:30vh;overflow:auto;margin:6px 0;padding-right:4px">${lista}</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">ℹ️ La comprobación de si es circulable en ese sentido (Google) llegará al final de la fase.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calRutaDeshacer()">↩︎ Deshacer</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calRutaNueva()">🗑 Nuevo</button>
+    </div></div>`);
+};
+function calRecorridoPanel(){
+  const msg = calRutaMsg ? `<div style="font-size:12px;color:#f59e0b;margin-bottom:5px">${calRutaMsg}</div>` : '';
+  if(!calRuta.length){
+    calSetInfo(`<div class="cal-ficha">${msg}
+      <div style="font-size:13px;margin-bottom:6px">🧭 <b>Recorridos</b></div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Toca en el mapa la <b>calle de salida</b> y sigue tocando calles que <b>enlacen</b> con la anterior. Se va pintando la ruta.</div>
+      <button class="btn-sm" style="background:#D4500A;color:#fff" onclick="calRutaPropuesto()">🎲 Recorrido propuesto</button></div>`);
+    return;
+  }
+  const total=calRuta.reduce((s,c)=>s+_viaLong(c),0);
+  const lista=calRuta.map((c,i)=>{
+    const nom=calViaNombre[c]||('vía '+c);
+    const color = i===0?'#22ff66':(i===calRuta.length-1?'#00e5ff':'#D4500A');
+    return `<div style="font-size:12px;margin:1px 0"><span style="color:${color}">●</span> ${i+1}. ${nom}</div>`;
+  }).join('');
+  const destLine = calRutaDestino ? `<div style="font-size:12px;color:#facc15;margin-bottom:4px">🎯 Destino: <b>${calRutaDestNom||''}</b> (${calRutaDestVia||''})</div>` : '';
+  calSetInfo(`<div class="cal-ficha">${msg}${destLine}
+    <div style="font-size:13px"><b>${calRuta.length} calles</b> · ${_fmtDist(total)}</div>
+    <div style="max-height:26vh;overflow:auto;margin:6px 0;padding-right:4px">${lista}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calRutaDeshacer()">↩︎ Deshacer</button>
+      <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calRutaTerminar()">🏁 Terminar</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calRutaReiniciar()">🗑 Reiniciar</button>
+    </div></div>`);
 }
 
 // Encaja unos límites con margen y SIN acercar demasiado (tope de zoom)
