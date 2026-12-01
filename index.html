@@ -2147,7 +2147,7 @@ window.abrirCallejeroEditar=async ()=>{
   showAlumnoTab('callejero');
   for(let i=0;i<30 && !calMap; i++){ await new Promise(r=>setTimeout(r,300)); }
   if(!calMap) return;
-  await calSetModo('puntos');
+  await calSetModo('estudiar');
   if(!calEditar) calToggleEditar();
 };
 function calMostrarPuntos(ver){
