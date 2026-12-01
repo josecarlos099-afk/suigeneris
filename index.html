@@ -993,6 +993,10 @@ window.renderCallejero = () => {
         .cal-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
         .cal-modos{display:flex;gap:8px;flex-wrap:wrap}
         .cal-modo-btn{background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--text2);border-radius:12px;padding:9px 15px;font-size:14px;font-weight:700;font-family:'Outfit',sans-serif;cursor:pointer}
+        .cal-drop{position:relative}
+        .cal-drop-menu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:60;background:#1a1d23;border:1px solid var(--border);border-radius:12px;padding:6px;min-width:190px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+        .cal-drop-menu.abierto{display:flex;flex-direction:column;gap:4px}
+        .cal-drop-menu .cal-modo-btn{width:100%;text-align:left}
         .cal-modo-btn.active{background:linear-gradient(135deg,#D4500A,#b8440a);color:#fff;border-color:transparent}
         .cal-admin-nota{font-size:12px;color:var(--text3)}
         .cal-sel{background:rgba(255,255,255,0.06);border:1px solid var(--border);color:#f1f5f9;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;font-family:'Outfit',sans-serif;cursor:pointer}
@@ -1009,22 +1013,32 @@ window.renderCallejero = () => {
       <div id="cal-app">
         <div class="cal-barra">
           <div class="cal-modos">
-            <button class="cal-modo-btn active" data-m="estudiar" onclick="calSetModo('estudiar')">📖 Estudiar</button>
-            <button class="cal-modo-btn" data-m="localiza" onclick="calSetModo('localiza')">🎯 Localiza</button>
-            <button class="cal-modo-btn" data-m="quevia" onclick="calSetModo('quevia')">❓ ¿Qué vía es?</button>
-            <button class="cal-modo-btn" data-m="barrios" onclick="calSetModo('barrios')">🏘️ Barrios</button>
-            <button class="cal-modo-btn" data-m="enlaces" onclick="calSetModo('enlaces')">🔗 Enlaces</button>
+            <div class="cal-drop">
+              <button class="cal-modo-btn active" id="cal-drop-estudiar" onclick="calDrop('estudiar')">📖 Estudiar ▾</button>
+              <div class="cal-drop-menu" id="cal-dropmenu-estudiar">
+                <button class="cal-modo-btn active" data-m="estudiar" onclick="calSetModo('estudiar')">📖 Estudiar</button>
+                <button class="cal-modo-btn" data-m="localiza" onclick="calSetModo('localiza')">🎯 Localiza</button>
+                <button class="cal-modo-btn" data-m="quevia" onclick="calSetModo('quevia')">❓ ¿Qué vía es?</button>
+                <button class="cal-modo-btn" data-m="enlaces" onclick="calSetModo('enlaces')">🔗 Enlaces</button>
+                <button class="cal-modo-btn" data-m="barrios" onclick="calSetModo('barrios')">🏘️ Barrios</button>
+                <button class="cal-modo-btn" data-m="metro" onclick="calSetModo('metro')">🚇 Metro</button>
+              </div>
+            </div>
             <button class="cal-modo-btn" data-m="puntos" onclick="calSetModo('puntos')">📍 Puntos</button>
             <button class="cal-modo-btn" data-m="recorridos" onclick="calSetModo('recorridos')">🧭 Recorridos</button>
-            <button class="cal-modo-btn" data-m="metro" onclick="calSetModo('metro')">🚇 Metro</button>
+            <div class="cal-drop">
+              <button class="cal-modo-btn" id="cal-drop-tools" onclick="calDrop('tools')">⚙️ Herramientas ▾</button>
+              <div class="cal-drop-menu" id="cal-dropmenu-tools">
+                <button class="cal-modo-btn" onclick="calIrTodaMalaga();calCerrarDrops()" title="Ver toda Málaga">🗺️ Toda Málaga</button>
+                <button class="cal-modo-btn" id="cal-nombres-btn" onclick="calToggleNombres()" title="Mostrar u ocultar los nombres oficiales de las calles (aparecen al ampliar)">🔤 Ver calles</button>
+                <button class="cal-modo-btn" id="cal-sentidos-btn" onclick="calToggleSentidos()" title="Mostrar el sentido de circulación de las calles (flechas). Aparecen al acercar.">➡️ Sentidos</button>
+                <button class="cal-modo-btn" id="cal-semaforo-btn" onclick="calToggleSemaforo()" title="Colorea cada calle según cómo te va: verde la aciertas siempre, ámbar a veces, rojo la fallas.">🚦 Semáforo</button>
+                <button class="cal-modo-btn" onclick="calEstadisticas();calCerrarDrops()" title="Tus estadísticas del Callejero">📊 Estadísticas</button>
+              </div>
+            </div>
           </div>
           <select id="cal-distrito" class="cal-sel" onchange="calSetDistrito(this.value)"><option value="">🏙️ Toda Málaga</option></select>
           <input id="cal-buscar" class="cal-sel" placeholder="🔎 Buscar calle…" oninput="calBuscar(this.value)" style="min-width:150px">
-          <button class="cal-modo-btn" onclick="calIrTodaMalaga()" title="Ver toda Málaga">🗺️</button>
-          <button class="cal-modo-btn" id="cal-nombres-btn" onclick="calToggleNombres()" title="Mostrar u ocultar los nombres oficiales de las calles (aparecen al ampliar)">🔤 Ver calles</button>
-          <button class="cal-modo-btn" id="cal-sentidos-btn" onclick="calToggleSentidos()" title="Mostrar el sentido de circulación de las calles (flechas). Aparecen al acercar.">➡️ Sentidos</button>
-          <button class="cal-modo-btn" id="cal-semaforo-btn" onclick="calToggleSemaforo()" title="Colorea cada calle según cómo te va: verde la aciertas siempre, ámbar a veces, rojo la fallas.">🚦 Semáforo</button>
-          <button class="cal-modo-btn" onclick="calEstadisticas()" title="Tus estadísticas del Callejero">📊 Estadísticas</button>
           ${isAdmin?'<span class="cal-admin-nota">👁️ Vista admin · módulo en obras</span>':''}
         </div>
         <div id="cal-barra-info" class="cal-barra-info"></div>
@@ -1235,6 +1249,9 @@ window.calSetModo=async (m)=>{
   calModo=m; calSel=null; calSel2=null; calSelY=null; calOrdenSet.clear(); calLimpiarMarcadores();
   calRecLimpiarMarcas();
   document.querySelectorAll('.cal-modo-btn').forEach(b=>b.classList.toggle('active', b.dataset.m===m));
+  const _grpEst=['estudiar','localiza','quevia','enlaces','barrios','metro'];
+  const _de=document.getElementById('cal-drop-estudiar'); if(_de) _de.classList.toggle('active', _grpEst.includes(m));
+  calCerrarDrops();
   calMetroBorrar();
   if(calMap) calMap.data.setStyle(calEstiloVia);
   // Capa de barrios: visible solo en modo Barrios
@@ -1457,6 +1474,10 @@ function calIrBBox(b){ if(b) calFit({south:b[0], west:b[1], north:b[2], east:b[3
 window.calIrTodaMalaga=()=>{ calMap.setCenter(CAL_CENTRO); calMap.setZoom(13); };
 // Nombres OFICIALES de las calles (datos del Ayuntamiento), no los de Google.
 // Aparecen al ampliar el mapa (si no, se amontonarían).
+function calCerrarDrops(){ document.querySelectorAll('.cal-drop-menu').forEach(x=>x.classList.remove('abierto')); }
+window.calCerrarDrops=calCerrarDrops;
+window.calDrop=(id)=>{ const menu=document.getElementById('cal-dropmenu-'+id); if(!menu) return; const ab=menu.classList.contains('abierto'); calCerrarDrops(); if(!ab) menu.classList.add('abierto'); };
+document.addEventListener('click',(e)=>{ if(!e.target.closest('.cal-drop')) calCerrarDrops(); });
 window.calToggleNombres=()=>{
   calNombres=!calNombres;
   const b=$('cal-nombres-btn');
