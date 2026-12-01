@@ -2088,9 +2088,9 @@ async function calCargarPuntos(){
   try{ const r=await fetch('callejero/data/cal_puntos.json'); calPuntos=await r.json(); }catch(e){ calPuntos=[]; }
   try{ const rc=await fetch('callejero/data/cal_categorias.json'); CAL_CATS=Object.assign({}, CAL_CATS, await rc.json()); }catch(e){}
   // arreglos de posición guardados por admin (modo editar)
-  try{ const s=await getDoc(doc(db,'callejero','fixes')); if(s.exists()){ const fx=s.data().puntos||{}; calPuntos.forEach(p=>{ const f=fx[_puntoId(p)]; if(f&&f.lat){ p.lat=f.lat; p.lng=f.lng; } }); } }catch(e){}
+  try{ const s=await getDoc(doc(db,'callejero','fixes')); if(s.exists()){ const fx=s.data().puntos||{}; calPuntos.forEach(p=>{ const f=fx[_puntoId(p)]; if(f){ if(f.lat){ p.lat=f.lat; p.lng=f.lng; } if(f.n){ p.n=f.n; } if(f.calle!==undefined){ p.calle=f.calle; } } }); } }catch(e){}
 }
-function _puntoId(p){ return ((p.cat||'')+'__'+(p.n||'')).replace(/[\/#.$\[\]~]/g,'_').slice(0,140); }
+function _puntoId(p){ return p.id || ((p.cat||'')+'__'+(p.n||'')).replace(/[\/#.$\[\]~]/g,'_').slice(0,140); }
 function _puntoIcon(cat,sel){ const c=(CAL_CATS[cat]||{}).c||'#888'; return {path:google.maps.SymbolPath.CIRCLE, scale:sel?10:6, fillColor:c, fillOpacity:1, strokeColor:sel?'#00e5ff':'#ffffff', strokeWeight:sel?4:1.5}; }
 function calCrearMarcadoresPuntos(){ if(calPuntosMarkers.length||!calPuntos) return; calPuntos.forEach((p,i)=>{ const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng}, icon:_puntoIcon(p.cat,false), title:p.n, draggable:!!calEditar}); m.addListener('click',()=>calPuntoClick(i)); m.addListener('dragend',()=>calEditarGuardarPunto(i,m)); calPuntosMarkers.push(m); }); }
 function calEditarGuardarPunto(i,m){
@@ -2150,7 +2150,33 @@ function _repintarPuntos(){
 function _puntoLeyenda(){ return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">'+Object.values(CAL_CATS).map(x=>`<span style="font-size:11px;color:var(--text2)"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x.c};margin-right:3px;vertical-align:middle"></span>${x.l}</span>`).join('')+'</div>'; }
 function calPuntosMenu(){ calPuntoSelIdx=-1; _repintarPuntos(); const b=(fn,t)=>`<button class="btn-sm" style="display:block;width:100%;text-align:left;margin:4px 0;background:rgba(255,255,255,0.08);color:#f1f5f9" onclick="${fn}()">${t}</button>`; calSetInfo(`<div class="cal-ficha"><div style="font-size:13px;color:var(--text2);margin-bottom:2px">Elige qué estudiar (toca para filtrar):</div>${_puntoChips()}<div style="font-size:12px;color:var(--text3);margin:4px 0">Toca un punto del mapa para ver qué es, o:</div>${b('calPuntoCalle','📍 ¿En qué calle está…?')}${b('calPuntoQue','❓ ¿Qué punto es el resaltado?')}</div>`); }
 window.calPuntosMenu=calPuntosMenu;
-function calPuntoClick(i){ calPuntoAct='estudiar'; calPuntoSelIdx=i; _repintarPuntos(); const p=calPuntos[i]; calSetInfo(`<div class="cal-ficha"><div class="cal-ficha-nom">${p.n}</div><div style="font-size:12px;color:var(--text2);margin-top:3px">${(CAL_CATS[p.cat]||{}).l||p.cat}</div><div style="font-size:13px;margin-top:4px">📍 Está en: <b>${p.calle||'—'}</b></div><button class="btn-sm" style="margin-top:8px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calPuntosMenu()">⬅︎ Menú</button></div>`); }
+function calPuntoClick(i){ calPuntoAct='estudiar'; calPuntoSelIdx=i; _repintarPuntos(); const p=calPuntos[i];
+  if(calEditar && isAdmin){ calPuntoEditarForm(i); return; }
+  calSetInfo(`<div class="cal-ficha"><div class="cal-ficha-nom">${p.n}</div><div style="font-size:12px;color:var(--text2);margin-top:3px">${(CAL_CATS[p.cat]||{}).l||p.cat}</div><div style="font-size:13px;margin-top:4px">📍 Está en: <b>${p.calle||'—'}</b></div><button class="btn-sm" style="margin-top:8px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calPuntosMenu()">⬅︎ Menú</button></div>`); }
+function _esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function calPuntoEditarForm(i){
+  const p=calPuntos[i];
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando punto (admin)</div>
+    <label style="font-size:11px;color:#94a3b8">Nombre</label>
+    <input id="cal-ed-nom" value="${_esc(p.n)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 7px">
+    <label style="font-size:11px;color:#94a3b8">Dirección</label>
+    <input id="cal-ed-dir" value="${_esc(p.calle)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">💡 Para <b>mover</b> el punto, arrástralo en el mapa.</div>
+    <div style="display:flex;gap:6px">
+      <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarCampos(${i})">💾 Guardar</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calPuntosMenu()">⬅︎ Menú</button>
+    </div></div>`);
+}
+window.calEditarGuardarCampos=(i)=>{
+  if(!isAdmin) return;
+  const p=calPuntos[i]; const nom=($('cal-ed-nom')?.value||'').trim(), dir=($('cal-ed-dir')?.value||'').trim();
+  if(nom) p.n=nom; p.calle=dir;
+  const mk=calPuntosMarkers[i]; if(mk) mk.setTitle(p.n);
+  setDoc(doc(db,'callejero','fixes'), {puntos:{[_puntoId(p)]:{lat:p.lat,lng:p.lng,n:p.n,calle:p.calle}}}, {merge:true})
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Guardado «'+p.n+'».'; calPuntoEditarForm(i); })
+    .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
+};
 function _puntoPie(fn){ return `<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn-sm btn-primary" onclick="${fn}()">Siguiente →</button><button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calPuntosMenu()">⬅︎ Menú</button><span style="font-size:12px;color:var(--text3);margin-left:auto">✅ ${calAciertos} · ❌ ${calFallos}</span></div>`; }
 window.calPuntoCalle=()=>{
   const pool=calPuntosActivos();
