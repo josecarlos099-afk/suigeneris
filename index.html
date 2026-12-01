@@ -1034,6 +1034,7 @@ window.renderCallejero = () => {
                 <button class="cal-modo-btn" id="cal-sentidos-btn" onclick="calToggleSentidos()" title="Mostrar el sentido de circulación de las calles (flechas). Aparecen al acercar.">➡️ Sentidos</button>
                 <button class="cal-modo-btn" id="cal-semaforo-btn" onclick="calToggleSemaforo()" title="Colorea cada calle según cómo te va: verde la aciertas siempre, ámbar a veces, rojo la fallas.">🚦 Semáforo</button>
                 <button class="cal-modo-btn" onclick="calEstadisticas();calCerrarDrops()" title="Tus estadísticas del Callejero">📊 Estadísticas</button>
+                ${isAdmin?'<button class="cal-modo-btn" id="cal-editar-btn" onclick="calToggleEditar()" title="Modo editar (admin): arrastra puntos para corregir su posición; se guarda para todos">✏️ Editar (admin)</button>':''}
               </div>
             </div>
           </div>
@@ -2080,15 +2081,34 @@ function calOrdenRender(){
 
 // ===== FASE 4 — PUNTOS DE INTERÉS =====
 let CAL_CATS={ bomberos:{l:'Parques de bomberos', c:'#dc2626'} }; // se completa desde cal_categorias.json
-let calPuntos=null, calPuntosMarkers=[], calPuntoSelIdx=-1, calPuntoAct='estudiar', calPuntoObj=null, calPuntoOpts=[], calPuntoCorrecto='', calPuntoCats=null, calCluster=null, _calPrevSel=-1;
+let calPuntos=null, calPuntosMarkers=[], calPuntoSelIdx=-1, calPuntoAct='estudiar', calPuntoObj=null, calPuntoOpts=[], calPuntoCorrecto='', calPuntoCats=null, calCluster=null, _calPrevSel=-1, calEditar=false;
 function calPuntosActivos(){ return calPuntos ? calPuntos.filter(p=>!calPuntoCats || calPuntoCats.has(p.cat)) : []; }
 async function calCargarPuntos(){
   if(calPuntos) return;
   try{ const r=await fetch('callejero/data/cal_puntos.json'); calPuntos=await r.json(); }catch(e){ calPuntos=[]; }
   try{ const rc=await fetch('callejero/data/cal_categorias.json'); CAL_CATS=Object.assign({}, CAL_CATS, await rc.json()); }catch(e){}
+  // arreglos de posición guardados por admin (modo editar)
+  try{ const s=await getDoc(doc(db,'callejero','fixes')); if(s.exists()){ const fx=s.data().puntos||{}; calPuntos.forEach(p=>{ const f=fx[_puntoId(p)]; if(f&&f.lat){ p.lat=f.lat; p.lng=f.lng; } }); } }catch(e){}
 }
+function _puntoId(p){ return ((p.cat||'')+'__'+(p.n||'')).replace(/[\/#.$\[\]~]/g,'_').slice(0,140); }
 function _puntoIcon(cat,sel){ const c=(CAL_CATS[cat]||{}).c||'#888'; return {path:google.maps.SymbolPath.CIRCLE, scale:sel?10:6, fillColor:c, fillOpacity:1, strokeColor:sel?'#00e5ff':'#ffffff', strokeWeight:sel?4:1.5}; }
-function calCrearMarcadoresPuntos(){ if(calPuntosMarkers.length||!calPuntos) return; calPuntos.forEach((p,i)=>{ const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng}, icon:_puntoIcon(p.cat,false), title:p.n}); m.addListener('click',()=>calPuntoClick(i)); calPuntosMarkers.push(m); }); }
+function calCrearMarcadoresPuntos(){ if(calPuntosMarkers.length||!calPuntos) return; calPuntos.forEach((p,i)=>{ const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng}, icon:_puntoIcon(p.cat,false), title:p.n, draggable:!!calEditar}); m.addListener('click',()=>calPuntoClick(i)); m.addListener('dragend',()=>calEditarGuardarPunto(i,m)); calPuntosMarkers.push(m); }); }
+function calEditarGuardarPunto(i,m){
+  if(!calEditar || !isAdmin) return;
+  const pos=m.getPosition(); const p=calPuntos[i];
+  p.lat=Math.round(pos.lat()*1e6)/1e6; p.lng=Math.round(pos.lng()*1e6)/1e6; p.prec='editado';
+  setDoc(doc(db,'callejero','fixes'), {puntos:{[_puntoId(p)]:{lat:p.lat,lng:p.lng}}}, {merge:true})
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ «'+p.n+'» movido y guardado para todos.'; })
+    .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar (¿reglas de Firebase sin publicar?).'; });
+}
+window.calToggleEditar=()=>{
+  if(!isAdmin) return;
+  calEditar=!calEditar;
+  const b=$('cal-editar-btn'); if(b){ b.textContent=calEditar?'✏️ Editar ✓':'✏️ Editar'; b.classList.toggle('active',calEditar); }
+  calPuntosMarkers.forEach(m=>m.setDraggable(calEditar));
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): entra en 📍 Puntos, arrastra un punto a su sitio y se guarda para todos.' : '';
+  calCerrarDrops();
+};
 function calMostrarPuntos(ver){
   if(!calPuntos) return;
   const act = ver ? calPuntosMarkers.filter((m,i)=>!calPuntoCats || calPuntoCats.has(calPuntos[i].cat)) : [];
