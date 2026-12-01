@@ -2109,6 +2109,16 @@ window.calToggleEditar=()=>{
   const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): entra en 📍 Puntos, arrastra un punto a su sitio y se guarda para todos.' : '';
   calCerrarDrops();
 };
+// Desde el panel de admin: abre el Callejero directamente en modo editar
+window.abrirCallejeroEditar=async ()=>{
+  if(!isAdmin) return;
+  if(!modoVistaPrevia){ await activarVistaPrevia(); }
+  showAlumnoTab('callejero');
+  for(let i=0;i<30 && !calMap; i++){ await new Promise(r=>setTimeout(r,300)); }
+  if(!calMap) return;
+  await calSetModo('puntos');
+  if(!calEditar) calToggleEditar();
+};
 function calMostrarPuntos(ver){
   if(!calPuntos) return;
   const act = ver ? calPuntosMarkers.filter((m,i)=>!calPuntoCats || calPuntoCats.has(calPuntos[i].cat)) : [];
@@ -3129,6 +3139,11 @@ body {
           <div class="admin-tema-item"><div>👑 <strong>josecarlos099@hotmail.com</strong></div><div style="font-size:12px;color:var(--gold)">Admin principal</div></div>
           <div class="admin-tema-item"><div>🛡️ <strong>miguelnl83@gmail.com</strong></div><div style="font-size:12px;color:var(--gold)">Admin secundario</div></div>
         </div>
+      </div>
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-title">🗺️ Callejero</div>
+        <div style="color:var(--text2);font-size:14px;margin-bottom:10px">Abre el mapa del Callejero en <strong>modo editar</strong> para corregir la posición de los puntos arrastrándolos. Lo que muevas se guarda para todos. Solo lo veis los administradores.</div>
+        <button class="btn-sm" style="background:linear-gradient(135deg,#D4500A,#b8440a);color:#fff" onclick="abrirCallejeroEditar()">✏️ Editar Callejero (mapa)</button>
       </div>
       <div class="card">
         <div class="card-title">👋 Guía rápida</div>
