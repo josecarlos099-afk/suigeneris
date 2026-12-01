@@ -2112,7 +2112,8 @@ window.calToggleEditar=()=>{
   calEditar=!calEditar;
   const b=$('cal-editar-btn'); if(b){ b.textContent=calEditar?'✏️ Editar ✓':'✏️ Editar'; b.classList.toggle('active',calEditar); }
   calPuntosMarkers.forEach(m=>m.setDraggable(calEditar));
-  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): en 📍 Puntos arrastra/edita puntos; en 📖 Estudiar toca una calle para renombrarla. Se guarda para todos.' : '';
+  if(calEditar && !calNombres){ calToggleNombres(); }   // al editar, muestra los nombres de las calles
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): en 📍 Puntos arrastra/edita puntos; en 📖 Estudiar toca una calle para renombrarla (los nombres se muestran para revisarlos). Se guarda para todos.' : '';
   calCerrarDrops();
 };
 // Editar el NOMBRE de una calle (admin, en modo editar + Estudiar)
