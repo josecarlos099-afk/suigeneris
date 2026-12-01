@@ -1124,6 +1124,7 @@ async function calInit(){
     calMap.addListener('click', calClickMapa);         // clic cerca de la calle
     // Al moverse/acercar el mapa, carga las calles de esa zona (y descarga las que salen)
     calMap.addListener('idle', calActualizarVista);
+    await calCargarFixes();
     await calCargarCalles();
     await calCargarDistritos();
     await calCargarColoresAlumno();
@@ -1135,6 +1136,8 @@ async function calInit(){
 const CAL_KX=111320*Math.cos(36.72*Math.PI/180), CAL_KY=110574;
 let calRaw=[]; // [{cod,n,d,segs,bbox}] para buscar la calle más cercana al toque
 let calMapaGJ=null; // geojson cacheado (se precarga en segundo plano)
+let calFixes=null;  // arreglos de admin (puntos + vías) desde Firestore
+async function calCargarFixes(){ if(calFixes) return calFixes; try{ const s=await getDoc(doc(db,'callejero','fixes')); calFixes = s.exists()? s.data() : {}; }catch(e){ calFixes={}; } return calFixes; }
 async function calPrefetchGeojson(){
   if(!calMapaGJ){ try{ const r=await fetch('callejero/data/cal_mapa.geojson'); calMapaGJ=await r.json(); }catch(e){} }
   return calMapaGJ;
@@ -1149,8 +1152,11 @@ async function calCargarCalles(){
     if(!gj){ calCargando=false; return; }
     // Índices (ligeros, no dibujan): para toque, búsqueda y carga por zona
     calRaw=[]; calBBoxIndex={}; calFeatIndex={};
+    const _fvias=(calFixes&&calFixes.vias)||{};
     for(const f of gj.features){
-      const cod=f.properties.cod, n=f.properties.n, segs=[];
+      const cod=f.properties.cod, segs=[];
+      let n=f.properties.n;
+      if(_fvias[cod] && _fvias[cod].n){ n=_fvias[cod].n; f.properties.n=n; } // nombre corregido por admin
       let s=90,w=180,no=-90,e=-180;
       for(const linea of f.geometry.coordinates){
         for(let i=0;i<linea.length;i++){
@@ -1304,7 +1310,7 @@ function calClickMapa(ev){
 }
 // Acción común según el modo (en "quevia" no se actúa al tocar el mapa)
 function calElegir(cod, nom){
-  if(calModo==='estudiar'){ calSel=cod; calMap.data.setStyle(calEstiloVia); calInfoEstudiar(cod, nom); }
+  if(calModo==='estudiar'){ calSel=cod; calMap.data.setStyle(calEstiloVia); if(calEditar&&isAdmin){ calViaEditarForm(cod); } else { calInfoEstudiar(cod, nom); } }
   else if(calModo==='localiza'){ calComprobarLocaliza(cod, nom); }
 }
 
@@ -2088,7 +2094,7 @@ async function calCargarPuntos(){
   try{ const r=await fetch('callejero/data/cal_puntos.json'); calPuntos=await r.json(); }catch(e){ calPuntos=[]; }
   try{ const rc=await fetch('callejero/data/cal_categorias.json'); CAL_CATS=Object.assign({}, CAL_CATS, await rc.json()); }catch(e){}
   // arreglos de posición guardados por admin (modo editar)
-  try{ const s=await getDoc(doc(db,'callejero','fixes')); if(s.exists()){ const fx=s.data().puntos||{}; calPuntos.forEach(p=>{ const f=fx[_puntoId(p)]; if(f){ if(f.lat){ p.lat=f.lat; p.lng=f.lng; } if(f.n){ p.n=f.n; } if(f.calle!==undefined){ p.calle=f.calle; } } }); } }catch(e){}
+  try{ await calCargarFixes(); const fx=(calFixes&&calFixes.puntos)||{}; calPuntos.forEach(p=>{ const f=fx[_puntoId(p)]; if(f){ if(f.lat){ p.lat=f.lat; p.lng=f.lng; } if(f.n){ p.n=f.n; } if(f.calle!==undefined){ p.calle=f.calle; } } }); }catch(e){}
 }
 function _puntoId(p){ return p.id || ((p.cat||'')+'__'+(p.n||'')).replace(/[\/#.$\[\]~]/g,'_').slice(0,140); }
 function _puntoIcon(cat,sel){ const c=(CAL_CATS[cat]||{}).c||'#888'; return {path:google.maps.SymbolPath.CIRCLE, scale:sel?10:6, fillColor:c, fillOpacity:1, strokeColor:sel?'#00e5ff':'#ffffff', strokeWeight:sel?4:1.5}; }
@@ -2106,8 +2112,32 @@ window.calToggleEditar=()=>{
   calEditar=!calEditar;
   const b=$('cal-editar-btn'); if(b){ b.textContent=calEditar?'✏️ Editar ✓':'✏️ Editar'; b.classList.toggle('active',calEditar); }
   calPuntosMarkers.forEach(m=>m.setDraggable(calEditar));
-  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): entra en 📍 Puntos, arrastra un punto a su sitio y se guarda para todos.' : '';
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = calEditar ? '✏️ <b>Editar</b> (admin): en 📍 Puntos arrastra/edita puntos; en 📖 Estudiar toca una calle para renombrarla. Se guarda para todos.' : '';
   calCerrarDrops();
+};
+// Editar el NOMBRE de una calle (admin, en modo editar + Estudiar)
+function calViaEditarForm(cod){
+  const nom=calViaNombre[cod]||'';
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando calle (admin)</div>
+    <label style="font-size:11px;color:#94a3b8">Nombre de la calle</label>
+    <input id="cal-ed-via" value="${_escAttr(nom)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Afecta a este tramo. Cruces y sentidos: próximamente.</div>
+    <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar</button>
+  </div>`);
+}
+window.calEditarGuardarVia=(cod)=>{
+  if(!isAdmin) return;
+  const nom=($('cal-ed-via')?.value||'').trim(); if(!nom) return;
+  calViaNombre[cod]=nom;
+  const rv=calRaw.find(v=>v.cod===cod); if(rv) rv.n=nom;
+  const f=calFeatIndex[cod]; if(f) f.properties.n=nom;
+  if(calFixes){ calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]={n:nom}; }
+  if(calMap) calMap.data.setStyle(calEstiloVia);
+  if(calNombres && typeof calRefrescarNombres==='function') calRefrescarNombres();
+  setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{n:nom}}}, {merge:true})
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Calle renombrada a «'+nom+'».'; })
+    .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
 };
 // Desde el panel de admin: abre el Callejero directamente en modo editar
 window.abrirCallejeroEditar=async ()=>{
