@@ -1915,7 +1915,7 @@ function calListaVias(){
 function calNuevaLocaliza(){
   const vs=calListaVias(); if(!vs.length){ calSetInfo('<div class="cal-ficha" style="font-size:13px;color:#94a3b8">No hay calles en este distrito.</div>'); return; }
   calObjetivo=vs[Math.floor(Math.random()*vs.length)];
-  calSel=null; calMap.data.setStyle(calEstiloVia);
+  calSel=null; calSel2=null; calMap.data.setStyle(calEstiloVia);
   calSetInfo(`
     <div class="cal-ficha">
       <div style="font-size:13px;color:var(--text2)">Localiza en el mapa:</div>
@@ -1931,7 +1931,10 @@ function calComprobarLocaliza(cod,nom){
     calSetInfo(`<div class="cal-ficha" style="border-color:rgba(34,197,94,0.5)"><div style="color:#22c55e;font-weight:800">✅ ¡Correcto! ${nom}</div><button class="btn-sm btn-primary" style="margin-top:10px" onclick="calNuevaLocaliza()">Siguiente →</button></div>`);
   }else{
     calFallos++; calRegVia(calObjetivo.cod,'localiza',false);
-    calSetInfo(`<div class="cal-ficha" style="border-color:rgba(248,113,113,0.5)"><div style="color:#f87171;font-weight:800">❌ Esa es ${nom}</div><div style="font-size:13px;color:var(--text2);margin-top:4px">Buscabas: <b>${calObjetivo.n}</b></div><button class="btn-sm btn-primary" style="margin-top:10px" onclick="calNuevaLocaliza()">Otra →</button></div>`);
+    calAsegurarVia(cod); calSel=cod;                       // la que tocó (cian)
+    calAsegurarVia(calObjetivo.cod); calSel2=calObjetivo.cod; // la correcta (verde)
+    calMap.data.setStyle(calEstiloVia); calIrBBox(calObjetivo.bbox);
+    calSetInfo(`<div class="cal-ficha" style="border-color:rgba(248,113,113,0.5)"><div style="color:#f87171;font-weight:800">❌ Tocaste <b style="color:#00e5ff">${nom}</b></div><div style="font-size:13px;color:var(--text2);margin-top:4px">Era: <b style="color:#22ff66">${calObjetivo.n}</b> (en verde en el mapa)</div><button class="btn-sm btn-primary" style="margin-top:10px" onclick="calNuevaLocaliza()">Otra →</button></div>`);
   }
 }
 
