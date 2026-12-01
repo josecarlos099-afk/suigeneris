@@ -2153,15 +2153,15 @@ window.calPuntosMenu=calPuntosMenu;
 function calPuntoClick(i){ calPuntoAct='estudiar'; calPuntoSelIdx=i; _repintarPuntos(); const p=calPuntos[i];
   if(calEditar && isAdmin){ calPuntoEditarForm(i); return; }
   calSetInfo(`<div class="cal-ficha"><div class="cal-ficha-nom">${p.n}</div><div style="font-size:12px;color:var(--text2);margin-top:3px">${(CAL_CATS[p.cat]||{}).l||p.cat}</div><div style="font-size:13px;margin-top:4px">📍 Está en: <b>${p.calle||'—'}</b></div><button class="btn-sm" style="margin-top:8px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calPuntosMenu()">⬅︎ Menú</button></div>`); }
-function _esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function _escAttr(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 function calPuntoEditarForm(i){
   const p=calPuntos[i];
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando punto (admin)</div>
     <label style="font-size:11px;color:#94a3b8">Nombre</label>
-    <input id="cal-ed-nom" value="${_esc(p.n)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 7px">
+    <input id="cal-ed-nom" value="${_escAttr(p.n)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 7px">
     <label style="font-size:11px;color:#94a3b8">Dirección</label>
-    <input id="cal-ed-dir" value="${_esc(p.calle)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
+    <input id="cal-ed-dir" value="${_escAttr(p.calle)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
     <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">💡 Para <b>mover</b> el punto, arrástralo en el mapa.</div>
     <div style="display:flex;gap:6px">
       <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarCampos(${i})">💾 Guardar</button>
