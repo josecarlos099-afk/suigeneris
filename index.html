@@ -1023,6 +1023,8 @@ window.renderCallejero = () => {
           <button class="cal-modo-btn" onclick="calIrTodaMalaga()" title="Ver toda Málaga">🗺️</button>
           <button class="cal-modo-btn" id="cal-nombres-btn" onclick="calToggleNombres()" title="Mostrar u ocultar los nombres oficiales de las calles (aparecen al ampliar)">🔤 Ver calles</button>
           <button class="cal-modo-btn" id="cal-sentidos-btn" onclick="calToggleSentidos()" title="Mostrar el sentido de circulación de las calles (flechas). Aparecen al acercar.">➡️ Sentidos</button>
+          <button class="cal-modo-btn" id="cal-semaforo-btn" onclick="calToggleSemaforo()" title="Colorea cada calle según cómo te va: verde la aciertas siempre, ámbar a veces, rojo la fallas.">🚦 Semáforo</button>
+          <button class="cal-modo-btn" onclick="calEstadisticas()" title="Tus estadísticas del Callejero">📊 Estadísticas</button>
           ${isAdmin?'<span class="cal-admin-nota">👁️ Vista admin · módulo en obras</span>':''}
         </div>
         <div id="cal-barra-info" class="cal-barra-info"></div>
@@ -1110,6 +1112,7 @@ async function calInit(){
     await calCargarCalles();
     await calCargarDistritos();
     await calCargarColoresAlumno();
+    await calCargarResultados();
   }
   calSetModo(calModo);
 }
@@ -1217,6 +1220,7 @@ function calEstiloVia(feature){
   if(calRutaDestino===cod) return {strokeColor:'#facc15', strokeWeight:6, strokeOpacity:0.95, zIndex:16, visible:true};
   const col=calColores[cod];
   if(col) return {strokeColor:col, strokeWeight:4, strokeOpacity:0.95, zIndex:10, visible:true};
+  if(calSemaforoOn){ const sc=calSemColor(cod); if(sc) return {strokeColor:sc, strokeWeight:4, strokeOpacity:0.95, zIndex:8, visible:true}; }
   // En modo Barrios las calles se atenúan para que destaquen las zonas
   if(calModo==='barrios') return {strokeColor:'#ff7d33', strokeWeight:1, strokeOpacity:0.22, zIndex:1};
   // Si hay un distrito elegido, las demás calles se apagan para que destaque
@@ -1633,6 +1637,7 @@ window.calRespQueVia=(cod)=>{
   if(!calObjetivo) return;
   const bien = cod===calObjetivo.cod;
   if(bien) calAciertos++; else calFallos++;
+  calRegVia(calObjetivo.cod,'quevia',bien);
   const col = bien ? 'rgba(34,197,94,0.5)' : 'rgba(248,113,113,0.5)';
   const msg = bien ? `<div style="color:#22c55e;font-weight:800">✅ ¡Correcto!</div>` : `<div style="color:#f87171;font-weight:800">❌ Era: <b>${calObjetivo.n}</b></div>`;
   calSetInfo(`<div class="cal-ficha" style="border-color:${col}">${msg}<button class="btn-sm btn-primary" style="margin-top:10px" onclick="calQueVia()">Siguiente →</button></div>`);
@@ -1691,6 +1696,7 @@ window.calBarrioResp=(num)=>{
   if(!calBarrioObj) return;
   const bien = num===calBarrioObj.num;
   if(bien) calAciertos++; else calFallos++;
+  calRegModo('barrio',bien);
   const col = bien ? 'rgba(34,197,94,0.5)' : 'rgba(248,113,113,0.5)';
   const msg = bien ? `<div style="color:#22c55e;font-weight:800">✅ ¡Correcto! ${calBarrioObj.n}</div>` : `<div style="color:#f87171;font-weight:800">❌ Era: <b>${calBarrioObj.n}</b></div>`;
   calSetInfo(`<div class="cal-ficha" style="border-color:${col}">${msg}${_calBarrioPie('calBarrioPregunta')}</div>`);
@@ -1757,6 +1763,7 @@ window.calRespBarrioDeCalle=(num)=>{
   if(!calBarrioRespSet) return;
   const bien=calBarrioRespSet.has(num);
   if(bien) calAciertos++; else calFallos++;
+  calRegModo('barrio',bien);
   const nombres=[...calBarrioRespSet].map(n=>calBarrioNombre[n]||'?').join(', ');
   const col=bien?'rgba(34,197,94,0.5)':'rgba(248,113,113,0.5)';
   const msg=bien?`<div style="color:#22c55e;font-weight:800">✅ ¡Correcto!</div>`:`<div style="color:#f87171;font-weight:800">❌ Pasa por: <b>${nombres}</b></div>`;
@@ -1786,6 +1793,7 @@ window.calRespCallesDeBarrio=(cod)=>{
   const bien=calBarrioRespSet.has(cod);
   if(bien){ calAciertos++; calAsegurarVia(cod); calSel=cod; calMap.data.setStyle(calEstiloVia); }
   else calFallos++;
+  calRegModo('barrio',bien);
   const col=bien?'rgba(34,197,94,0.5)':'rgba(248,113,113,0.5)';
   const msg=bien?`<div style="color:#22c55e;font-weight:800">✅ ¡Correcto! ${calViaNombre[cod]||''}</div>`:`<div style="color:#f87171;font-weight:800">❌ ${calViaNombre[cod]||'Esa'} no está en ese barrio</div>`;
   calSetInfo(`<div class="cal-ficha" style="border-color:${col}">${msg}${_calBarrioPie('calCallesDeBarrio')}</div>`);
@@ -1820,6 +1828,43 @@ async function calCargarColoresAlumno(){
     calMap.data.setStyle(calEstiloVia);
   }catch(e){}
 }
+
+// ===== Registro de resultados por alumno (para SEMÁFORO y ESTADÍSTICAS) =====
+let calRes={}, calStats={}, calSemaforoOn=false;
+function _calStat(tipo,bien){ const s=calStats[tipo]||{a:0,f:0}; if(bien) s.a++; else s.f++; calStats[tipo]=s;
+  if(!modoVistaPrevia && currentUser) setDoc(doc(db,'alumnos',currentUser.uid,'cal_stats',tipo),{a:increment(bien?1:0),f:increment(bien?0:1),ult:serverTimestamp()},{merge:true}).catch(()=>{});
+}
+function calRegVia(cod,tipo,bien){
+  if(cod!=null){ const id='v'+cod; const r=calRes[id]||{a:0,f:0}; if(bien) r.a++; else r.f++; calRes[id]=r;
+    if(!modoVistaPrevia && currentUser) setDoc(doc(db,'alumnos',currentUser.uid,'cal_result',id),{a:increment(bien?1:0),f:increment(bien?0:1),ult:serverTimestamp()},{merge:true}).catch(()=>{});
+  }
+  _calStat(tipo,bien);
+  if(calSemaforoOn && calMap) calMap.data.setStyle(calEstiloVia);
+}
+function calRegModo(tipo,bien){ _calStat(tipo,bien); }
+async function calCargarResultados(){
+  if(modoVistaPrevia||!currentUser) return;
+  try{ const s=await getDocs(collection(db,'alumnos',currentUser.uid,'cal_result'));
+    s.docs.forEach(d=>{ const x=d.data(); calRes[d.id]={a:x.a||0,f:x.f||0}; }); }catch(e){}
+  try{ const s=await getDocs(collection(db,'alumnos',currentUser.uid,'cal_stats'));
+    s.docs.forEach(d=>{ const x=d.data(); calStats[d.id]={a:x.a||0,f:x.f||0}; }); }catch(e){}
+}
+function calSemColor(cod){ const r=calRes['v'+cod]; if(!r||(r.a+r.f)===0) return null; if(r.f===0) return '#22c55e'; if(r.a===0) return '#ef4444'; return '#f59e0b'; }
+window.calToggleSemaforo=()=>{ calSemaforoOn=!calSemaforoOn; const b=$('cal-semaforo-btn'); if(b){ b.textContent=calSemaforoOn?'🚦 Semáforo ✓':'🚦 Semáforo'; b.classList.toggle('active',calSemaforoOn); } if(calMap) calMap.data.setStyle(calEstiloVia); const barra=$('cal-barra-info'); if(barra&&calSemaforoOn) barra.innerHTML='🚦 <b>Semáforo</b>: 🟢 la aciertas siempre · 🟠 a veces · 🔴 la fallas (Localiza y ¿Qué vía es?). No pisa tus colores.'; };
+window.calEstadisticas=()=>{
+  const TN={localiza:'🎯 Localiza',quevia:'❓ ¿Qué vía es?',enlace:'🔗 Enlaces',barrio:'🏘️ Barrios',punto:'📍 Puntos'};
+  let tot={a:0,f:0}, filas='';
+  for(const k in TN){ const s=calStats[k]; if(!s) continue; const n=s.a+s.f; if(!n) continue; const pct=Math.round(100*s.a/n); tot.a+=s.a; tot.f+=s.f;
+    filas+=`<div style="display:flex;justify-content:space-between;font-size:12.5px;margin:3px 0"><span>${TN[k]}</span><span><b>${s.a}/${n}</b> · ${pct}%</span></div>`; }
+  // semáforo (nº de calles por color)
+  let v=0,am=0,r=0; for(const id in calRes){ const c=calRes[id]; const n=c.a+c.f; if(!n) continue; if(c.f===0)v++; else if(c.a===0)r++; else am++; }
+  const n=tot.a+tot.f, pct=n?Math.round(100*tot.a/n):0;
+  calSetInfo(`<div class="cal-ficha"><div style="font-size:14px;font-weight:700;margin-bottom:6px">📊 Tus estadísticas (Callejero)</div>
+    ${n?`<div style="font-size:13px;margin-bottom:6px">Total: <b>${tot.a}/${n}</b> aciertos (${pct}%)</div>${filas}
+    <div style="font-size:12px;color:#94a3b8;margin-top:8px">🚦 Calles practicadas: 🟢 ${v} · 🟠 ${am} · 🔴 ${r}</div>`
+    :'<div style="font-size:12.5px;color:#94a3b8">Aún no hay datos. Practica en Localiza, ¿Qué vía es?, Barrios, Enlaces o Puntos y aquí verás tu progreso.</div>'}
+    <button class="btn-sm" style="margin-top:10px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calSetModo('estudiar')">⬅︎ Volver</button></div>`);
+};
 
 function _capNom(s){ return (s||'').toLowerCase().replace(/(^|\s)\S/g, m=>m.toUpperCase()); }
 async function calCargarDistritos(){
@@ -1861,10 +1906,10 @@ window.calNuevaLocaliza=calNuevaLocaliza;
 function calComprobarLocaliza(cod,nom){
   if(!calObjetivo) return;
   if(cod===calObjetivo.cod){
-    calAciertos++; calAsegurarVia(cod); calSel=cod; calMap.data.setStyle(calEstiloVia);
+    calAciertos++; calRegVia(calObjetivo.cod,'localiza',true); calAsegurarVia(cod); calSel=cod; calMap.data.setStyle(calEstiloVia);
     calSetInfo(`<div class="cal-ficha" style="border-color:rgba(34,197,94,0.5)"><div style="color:#22c55e;font-weight:800">✅ ¡Correcto! ${nom}</div><button class="btn-sm btn-primary" style="margin-top:10px" onclick="calNuevaLocaliza()">Siguiente →</button></div>`);
   }else{
-    calFallos++;
+    calFallos++; calRegVia(calObjetivo.cod,'localiza',false);
     calSetInfo(`<div class="cal-ficha" style="border-color:rgba(248,113,113,0.5)"><div style="color:#f87171;font-weight:800">❌ Esa es ${nom}</div><div style="font-size:13px;color:var(--text2);margin-top:4px">Buscabas: <b>${calObjetivo.n}</b></div><button class="btn-sm btn-primary" style="margin-top:10px" onclick="calNuevaLocaliza()">Otra →</button></div>`);
   }
 }
@@ -1947,6 +1992,7 @@ window.calRespEnlace=(cod)=>{
   const bien = calEnlaceSet.has(cod);
   if(bien){ calAciertos++; calAsegurarVia(cod); calSel2=cod; }
   else { calFallos++; if(calEnlaceCorrecto!=null){ calAsegurarVia(calEnlaceCorrecto); calSel2=calEnlaceCorrecto; } }
+  calRegVia(calEnlaceObj&&calEnlaceObj.cod,'enlace',bien);
   calMap.data.setStyle(calEstiloVia);
   const fn = {cruce:'calEnlaceCruce', paralela:'calEnlaceParalela', une:'calEnlaceUne', desemboca:'calEnlaceDesemboca'}[calEnlaceActividad] || 'calEnlacesMenu';
   const col = bien ? 'rgba(34,197,94,0.5)' : 'rgba(248,113,113,0.5)';
@@ -1997,6 +2043,7 @@ function calOrdenRender(){
   } else {
     const ok=_arrEq(calOrdenUser, calOrdenCorrecto) || _arrEq(calOrdenUser, [...calOrdenCorrecto].reverse());
     if(ok) calAciertos++; else calFallos++;
+    calRegModo('enlace',ok);
     // Mostrar en el mapa la solución: cada cruce con su número correcto (en verde)
     calLimpiarMarcadores();
     calOrdenCorrecto.forEach((c,i)=>calMarcarNumero(c, i+1, '#16a34a'));
@@ -2079,6 +2126,7 @@ window.calPuntoQue=()=>{
 window.calPuntoResp=(ix)=>{
   const elegido=calPuntoOpts[ix], bien=elegido===calPuntoCorrecto;
   if(bien) calAciertos++; else calFallos++;
+  calRegModo('punto',bien);
   const fn = calPuntoAct==='calle' ? 'calPuntoCalle' : 'calPuntoQue';
   const col=bien?'rgba(34,197,94,0.5)':'rgba(248,113,113,0.5)';
   const msg=bien?`<div style="color:#22c55e;font-weight:800">✅ ¡Correcto!</div>`:`<div style="color:#f87171;font-weight:800">❌ Era: <b>${calPuntoCorrecto||'—'}</b></div>`;
