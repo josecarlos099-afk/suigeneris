@@ -1073,7 +1073,7 @@ let calSel2=null, calSelY=null, calCruces=null, calParalelas=null, calExtremos=n
 let calRuta=[], calRutaSet=new Set(), calRutaOrigen=null, calRutaDestino=null, calRutaMsg='', calRutaDestNom='', calRutaDestVia='', calRutaPolyline=null;
 let calOrden=null, calOrdenCorrecto=[], calOrdenUser=[], calOrdenBaraja=[];
 let calOrdenMarkers=[], calOrdenSet=new Set();
-let calNombres=false, calLabelOverlay=null;
+let calNombres=false, calLabelOverlay=null, calColocandoNombre=null;
 // Escribe el cartel de info DENTRO del mapa (visible también a pantalla completa)
 function calSetInfo(html){
   calInfoHtml = html || '';
@@ -1299,6 +1299,7 @@ function calClickFeature(ev){
 }
 // Clic en el mapa cerca de una calle: busca la más cercana dentro de tolerancia
 function calClickMapa(ev){
+  if(calColocandoNombre!=null){ calGuardarPosNombre(ev.latLng); return; }
   if(calModo==='recorridos'){ calRecPunto(ev.latLng); return; }
   if(!calRaw.length) return;
   const {v,d}=calCercana(ev.latLng);
@@ -1612,7 +1613,11 @@ function calRefrescarNombres(){
   // mucho más juntos, así aparecen casi todas las calles.
   const mpp=156543.03392*Math.cos(((N+S)/2)*RAD)/Math.pow(2, calMap.getZoom());
   const MINSEP=Math.max(7, 42*mpp);
+  // Nombres colocados A MANO por admin: salen RECTOS, donde se pusieron, y SIEMPRE se muestran
+  const _fv=(calFixes&&calFixes.vias)||{}; const _man=new Set();
+  for(const k in _fv){ const fx=_fv[k]; if(fx&&fx.ll&&calViaNombre[k]){ const la=fx.ll[0],lo=fx.ll[1]; if(la>=S&&la<=N&&lo>=W&&lo<=E){ labels.push({lat:la,lng:lo,ang:0,text:calViaNombre[k],cod:+k}); placed.push({lat:la,lng:lo}); _man.add(+k); n++; } } }
   for(const cod of calEnMapa){
+    if(_man.has(cod)) continue;
     const nombre=calViaNombre[cod]; if(!nombre) continue;
     const bb=calBBoxIndex[cod]; if(!bb) continue;
     if(bb[0]>N||bb[2]<S||bb[1]>E||bb[3]<W) continue; // la calle no se ve
@@ -1625,7 +1630,7 @@ function calRefrescarNombres(){
       }
       if(choca) continue; // demasiado cerca de otro nombre: lo saltamos
       placed.push(pt);
-      labels.push({lat:pt.lat, lng:pt.lng, ang:pt.ang, text:nombre});
+      labels.push({lat:pt.lat, lng:pt.lng, ang:pt.ang, text:nombre, cod});
       if(++n>=350) break;
     }
     if(n>=350) break;
@@ -2123,8 +2128,11 @@ function calViaEditarForm(cod){
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando calle (admin)</div>
     <label style="font-size:11px;color:#94a3b8">Nombre de la calle</label>
     <input id="cal-ed-via" value="${_escAttr(nom)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
-    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Afecta a este tramo. Cruces y sentidos: próximamente.</div>
-    <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar</button>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Con <b>📍 Colocar nombre</b> eliges dónde sale el nombre (sale recto). Cruces y sentidos: próximamente.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar nombre</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaColocarNombre(${cod})">📍 Colocar nombre</button>
+    </div>
   </div>`);
 }
 window.calEditarGuardarVia=(cod)=>{
@@ -2140,6 +2148,22 @@ window.calEditarGuardarVia=(cod)=>{
     .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Calle renombrada a «'+nom+'».'; })
     .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
 };
+// Colocar/mover el NOMBRE de una calle donde el admin quiera (sale recto ahí)
+window.calViaColocarNombre=(cod)=>{
+  if(!isAdmin) return;
+  calColocandoNombre=cod;
+  if(!calNombres) calToggleNombres();
+  const b=$('cal-barra-info'); if(b) b.innerHTML='📍 Toca en el mapa el punto donde quieres que salga el nombre de esta calle.';
+};
+function calGuardarPosNombre(latLng){
+  const cod=calColocandoNombre; calColocandoNombre=null; if(cod==null) return;
+  const lat=Math.round(latLng.lat()*1e6)/1e6, lng=Math.round(latLng.lng()*1e6)/1e6;
+  if(calFixes){ calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {ll:[lat,lng]}); }
+  calRefrescarNombres();
+  setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{ll:[lat,lng]}}}, {merge:true})
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Nombre colocado donde lo pusiste.'; })
+    .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
+}
 // Desde el panel de admin: abre el Callejero directamente en modo editar
 window.abrirCallejeroEditar=async ()=>{
   if(!isAdmin) return;
