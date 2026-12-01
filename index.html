@@ -1256,7 +1256,7 @@ window.calSetModo=async (m)=>{
   }
   else if(m==='recorridos'){ calAciertos=0; calFallos=0;
     if(barra) barra.innerHTML='🧭 <b>Recorridos</b>: escribe o toca origen y destino (o aleatorio) y ábrelo en Google Maps.';
-    await calCargarPuntos(); calRecReset();
+    await calCargarPuntos(); await calCargarApoyo(); calRecReset();
   }
   else if(m==='metro'){ calAciertos=0; calFallos=0;
     if(barra) barra.innerHTML='🚇 <b>Metro</b>: líneas y estaciones. Toca una estación para ver su calle.';
@@ -1306,7 +1306,7 @@ function _viaLatLng(cod){
   if(!ln||!ln.length) return null; const mid=ln[Math.floor(ln.length/2)]; return {lat:mid[1], lng:mid[0]};
 }
 function calRecSet(pt){
-  if(calRecPaso!=='destino'){ calRecLimpiarMarcas(); calRecOrigen=pt; calRecDestino=null; calRecMarcar(pt,'origen'); calRecPaso='destino'; }
+  if(calRecPaso!=='destino'){ calRecLimpiarMarcas(); const pc=calParqueCercano(pt.lat,pt.lng); if(pc.p && pc.d<200) pt.zona=pc.p.zona; calRecOrigen=pt; calRecDestino=null; calRecMarcar(pt,'origen'); calRecPaso='destino'; }
   else { calRecDestino=pt; calRecMarcar(pt,'destino'); calRecPaso='listo'; }
   if(calMap) calMap.panTo({lat:pt.lat,lng:pt.lng});
   calRecPanel();
@@ -1326,6 +1326,22 @@ window.calRecBuscar=(q)=>{
     : '<div style="padding:6px 8px;font-size:12px;color:#94a3b8">sin resultados</div>';
 };
 window.calRecElegirBusqueda=(i)=>{ const r=calRecResultados[i]; if(r) calRecSet({lat:r.lat,lng:r.lng,nom:r.nom}); };
+// --- Zonas de actuación (internas, NO se dibujan): clasifican el destino ---
+let calApoyo=null;
+async function calCargarApoyo(){ if(calApoyo) return calApoyo; try{ const r=await fetch('callejero/data/cal_zonas_apoyo.json'); calApoyo=await r.json(); }catch(e){ calApoyo={}; } return calApoyo; }
+function _distMetros(aLat,aLng,bLat,bLng){ const R=6371000,T=Math.PI/180; const dLa=(bLat-aLat)*T,dLo=(bLng-aLng)*T,la1=aLat*T,la2=bLat*T; const x=Math.sin(dLa/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)**2; return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x)); }
+function _parquesOper(){ return (calPuntos||[]).filter(p=>p.cat==='bomberos' && p.zona); }
+function calParqueCercano(lat,lng){ let best=null,bd=9e9; for(const p of _parquesOper()){ const d=_distMetros(lat,lng,p.lat,p.lng); if(d<bd){bd=d;best=p;} } return {p:best,d:bd}; }
+function calRecClasifHtml(){
+  if(!calApoyo || !calRecOrigen || !calRecDestino || !calRecOrigen.zona) return '';
+  const oz=calRecOrigen.zona, dc=calParqueCercano(calRecDestino.lat,calRecDestino.lng); const dz=dc.p?dc.p.zona:null;
+  if(!dz) return '';
+  const zn=z=>(calApoyo[z]||{}).zona||z;
+  if(dz===oz) return `<div style="font-size:12px;color:#22c55e;margin:6px 0 2px">🟢 Destino en <b>tu zona</b> (${zn(oz)}).</div>`;
+  const apoya = calApoyo[oz] && (calApoyo[oz].apoya||[]).includes(dz);
+  if(apoya) return `<div style="font-size:12px;color:#f59e0b;margin:6px 0 2px">🟠 Destino en <b>${zn(dz)}</b>: recorrido de <b>APOYO</b> (no es tu zona).</div>`;
+  return `<div style="font-size:12px;color:#ef4444;margin:6px 0 2px">🔴 Destino en <b>${zn(dz)}</b>: <b>no es tu zona</b> ni de apoyo.</div>`;
+}
 
 // ============ MODO METRO ============
 let calMetro=null, calMetroMarkers=[], calMetroLines=[], calMetroObj=null;
@@ -1401,7 +1417,7 @@ window.calRecAleatorio=async ()=>{
   const o=bomb[Math.floor(Math.random()*bomb.length)];
   const d=dest[Math.floor(Math.random()*dest.length)];
   calRecLimpiarMarcas();
-  calRecOrigen={lat:o.lat,lng:o.lng,nom:o.n}; calRecDestino={lat:d.lat,lng:d.lng,nom:d.n}; calRecPaso='listo';
+  calRecOrigen={lat:o.lat,lng:o.lng,nom:o.n,zona:o.zona}; calRecDestino={lat:d.lat,lng:d.lng,nom:d.n}; calRecPaso='listo';
   calRecMarcar(calRecOrigen,'origen'); calRecMarcar(calRecDestino,'destino');
   const b=new google.maps.LatLngBounds(); b.extend({lat:o.lat,lng:o.lng}); b.extend({lat:d.lat,lng:d.lng}); calMap.fitBounds(b,70);
   calRecPanel();
@@ -1419,7 +1435,7 @@ function calRecPanel(){
     <input id="cal-rec-busca" oninput="calRecBuscar(this.value)" placeholder="🔎 escribe una calle o un punto…" autocomplete="off"
       style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:12.5px">
     <div id="cal-rec-res" style="max-height:28vh;overflow:auto;margin:4px 0 8px;border-radius:8px;background:rgba(0,0,0,0.15)"></div>
-    ${oLine}${dLine}
+    ${oLine}${dLine}${calRecClasifHtml()}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${btnG}
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calRecAleatorio()">🎲 Aleatorio</button>
