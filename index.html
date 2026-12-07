@@ -2124,17 +2124,18 @@ window.calToggleEditar=()=>{
 // Editar el NOMBRE de una calle (admin, en modo editar + Estudiar)
 function calViaEditarForm(cod){
   const nom=calViaNombre[cod]||'';
+  const ang0=(calFixes&&calFixes.vias&&calFixes.vias[cod]&&calFixes.vias[cod].ang)||0;
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando calle (admin)</div>
     <label style="font-size:11px;color:#94a3b8">Nombre de la calle</label>
     <input id="cal-ed-via" value="${_escAttr(nom)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
     <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Con <b>📍 Colocar</b> eliges dónde sale el nombre; con <b>↺ ↻</b> lo orientas. Cruces y sentidos: próximamente.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
       <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar nombre</button>
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaColocarNombre(${cod})">📍 Colocar</button>
-      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaGirarNombre(${cod},-15)" title="Girar a la izquierda">↺</button>
-      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaGirarNombre(${cod},15)" title="Girar a la derecha">↻</button>
     </div>
+    <label style="font-size:11px;color:#94a3b8">Orientación: <span id="cal-ed-angv">${ang0}</span>°</label>
+    <input type="range" min="-90" max="90" step="1" value="${ang0}" oninput="calViaOrientarLive(${cod},this.value)" onchange="calViaOrientarGuardar(${cod},this.value)" style="width:100%;margin-top:2px">
   </div>`);
 }
 window.calEditarGuardarVia=(cod)=>{
@@ -2166,15 +2167,20 @@ function calGuardarPosNombre(latLng){
     .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Nombre colocado. Usa ↺ ↻ para orientarlo.'; })
     .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
 }
-window.calViaGirarNombre=(cod,delta)=>{
-  if(!isAdmin) return;
+let _calAngRaf=0;
+function _calSetAng(cod,val){
+  const ang=Math.max(-90, Math.min(90, Math.round(+val||0)));
   if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{};
-  const cur=calFixes.vias[cod]||{};
-  if(!cur.ll){ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ Primero coloca el nombre (📍 Colocar nombre) y luego gíralo.'; return; }
-  const ang=Math.max(-90, Math.min(90, (cur.ang||0)+delta));
-  calFixes.vias[cod]=Object.assign({}, cur, {ang});
-  calRefrescarNombres();
-  const b=$('cal-barra-info'); if(b) b.innerHTML='↻ Orientación: '+ang+'°';
+  calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {ang});
+  const sp=$('cal-ed-angv'); if(sp) sp.textContent=ang;
+  return ang;
+}
+window.calViaOrientarLive=(cod,val)=>{   // mientras arrastra el deslizador (vista en vivo)
+  if(!isAdmin) return; _calSetAng(cod,val);
+  if(_calAngRaf) return; _calAngRaf=requestAnimationFrame(()=>{ _calAngRaf=0; calRefrescarNombres(); });
+};
+window.calViaOrientarGuardar=(cod,val)=>{ // al soltar el deslizador (guarda)
+  if(!isAdmin) return; const ang=_calSetAng(cod,val); calRefrescarNombres();
   setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{ang}}}, {merge:true}).catch(()=>{});
 };
 // Desde el panel de admin: abre el Callejero directamente en modo editar
