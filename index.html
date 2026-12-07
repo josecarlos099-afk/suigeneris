@@ -1615,7 +1615,7 @@ function calRefrescarNombres(){
   const MINSEP=Math.max(7, 42*mpp);
   // Nombres colocados A MANO por admin: salen RECTOS, donde se pusieron, y SIEMPRE se muestran
   const _fv=(calFixes&&calFixes.vias)||{}; const _man=new Set();
-  for(const k in _fv){ const fx=_fv[k]; if(fx&&fx.ll&&calViaNombre[k]){ const la=fx.ll[0],lo=fx.ll[1]; if(la>=S&&la<=N&&lo>=W&&lo<=E){ labels.push({lat:la,lng:lo,ang:0,text:calViaNombre[k],cod:+k}); placed.push({lat:la,lng:lo}); _man.add(+k); n++; } } }
+  for(const k in _fv){ const fx=_fv[k]; if(fx&&fx.ll&&calViaNombre[k]){ const la=fx.ll[0],lo=fx.ll[1]; if(la>=S&&la<=N&&lo>=W&&lo<=E){ labels.push({lat:la,lng:lo,ang:(fx.ang||0),text:calViaNombre[k],cod:+k}); placed.push({lat:la,lng:lo}); _man.add(+k); n++; } } }
   for(const cod of calEnMapa){
     if(_man.has(cod)) continue;
     const nombre=calViaNombre[cod]; if(!nombre) continue;
@@ -2128,10 +2128,12 @@ function calViaEditarForm(cod){
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">✏️ Editando calle (admin)</div>
     <label style="font-size:11px;color:#94a3b8">Nombre de la calle</label>
     <input id="cal-ed-via" value="${_escAttr(nom)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin:2px 0 8px">
-    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Con <b>📍 Colocar nombre</b> eliges dónde sale el nombre (sale recto). Cruces y sentidos: próximamente.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Con <b>📍 Colocar</b> eliges dónde sale el nombre; con <b>↺ ↻</b> lo orientas. Cruces y sentidos: próximamente.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar nombre</button>
-      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaColocarNombre(${cod})">📍 Colocar nombre</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaColocarNombre(${cod})">📍 Colocar</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaGirarNombre(${cod},-15)" title="Girar a la izquierda">↺</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaGirarNombre(${cod},15)" title="Girar a la derecha">↻</button>
     </div>
   </div>`);
 }
@@ -2141,7 +2143,7 @@ window.calEditarGuardarVia=(cod)=>{
   calViaNombre[cod]=nom;
   const rv=calRaw.find(v=>v.cod===cod); if(rv) rv.n=nom;
   const f=calFeatIndex[cod]; if(f) f.properties.n=nom;
-  if(calFixes){ calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]={n:nom}; }
+  if(calFixes){ calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {n:nom}); }
   if(calMap) calMap.data.setStyle(calEstiloVia);
   if(calNombres && typeof calRefrescarNombres==='function') calRefrescarNombres();
   setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{n:nom}}}, {merge:true})
@@ -2161,9 +2163,20 @@ function calGuardarPosNombre(latLng){
   if(calFixes){ calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {ll:[lat,lng]}); }
   calRefrescarNombres();
   setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{ll:[lat,lng]}}}, {merge:true})
-    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Nombre colocado donde lo pusiste.'; })
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='✅ Nombre colocado. Usa ↺ ↻ para orientarlo.'; })
     .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
 }
+window.calViaGirarNombre=(cod,delta)=>{
+  if(!isAdmin) return;
+  if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{};
+  const cur=calFixes.vias[cod]||{};
+  if(!cur.ll){ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ Primero coloca el nombre (📍 Colocar nombre) y luego gíralo.'; return; }
+  const ang=Math.max(-90, Math.min(90, (cur.ang||0)+delta));
+  calFixes.vias[cod]=Object.assign({}, cur, {ang});
+  calRefrescarNombres();
+  const b=$('cal-barra-info'); if(b) b.innerHTML='↻ Orientación: '+ang+'°';
+  setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{ang}}}, {merge:true}).catch(()=>{});
+};
 // Desde el panel de admin: abre el Callejero directamente en modo editar
 window.abrirCallejeroEditar=async ()=>{
   if(!isAdmin) return;
