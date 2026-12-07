@@ -1531,10 +1531,12 @@ function calSentidosRedibujar(){
   for(const k in _fv){ const fx=_fv[k]; if(!fx||!fx.sent) continue;
     const bb=calBBoxIndex[k]; if(!bb) continue; if(bb[0]>n||bb[2]<s||bb[1]>e||bb[3]<w) continue;
     const path=_codPath(+k, fx.rev); if(!path||path.length<2) continue;
-    const uni=fx.sent==='u'; const color='#a855f7';
-    const icons = uni ? [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2.6, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'20px', repeat:'90px'}]
-      : [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'18px', repeat:'120px'},{icon:{path:google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale:2, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'80px', repeat:'120px'}];
-    calSentidosLines.push(new google.maps.Polyline({path, strokeColor:color, strokeOpacity:0.9, strokeWeight:3.5, icons, zIndex:27, clickable:false, map:calMap}));
+    const uni=fx.sent==='u'; const color=uni?'#f97316':'#38bdf8';
+    const icons = uni ? [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2.4, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'20px', repeat:'100px'}]
+      : [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:1.9, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'18px', repeat:'120px'},{icon:{path:google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale:1.9, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'80px', repeat:'120px'}];
+    // funda blanca para tapar la flecha equivocada de OSM que haya debajo
+    calSentidosLines.push(new google.maps.Polyline({path, strokeColor:'#ffffff', strokeOpacity:0.9, strokeWeight:7, zIndex:26, clickable:false, map:calMap}));
+    calSentidosLines.push(new google.maps.Polyline({path, strokeColor:color, strokeOpacity:1, strokeWeight:3.5, icons, zIndex:28, clickable:false, map:calMap}));
   }
 }
 function _codPath(cod, rev){
