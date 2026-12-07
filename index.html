@@ -1526,6 +1526,23 @@ function calSentidosRedibujar(){
     calSentidosLines.push(new google.maps.Polyline({path, strokeColor:color, strokeOpacity:0.5, strokeWeight:2.5, icons, zIndex:25, clickable:false, map:calMap}));
     if(++cnt>1200) break;
   }
+  // Correcciones de sentido del admin (sobre NUESTRA geometría, en morado)
+  const _fv=(calFixes&&calFixes.vias)||{};
+  for(const k in _fv){ const fx=_fv[k]; if(!fx||!fx.sent) continue;
+    const bb=calBBoxIndex[k]; if(!bb) continue; if(bb[0]>n||bb[2]<s||bb[1]>e||bb[3]<w) continue;
+    const path=_codPath(+k, fx.rev); if(!path||path.length<2) continue;
+    const uni=fx.sent==='u'; const color='#a855f7';
+    const icons = uni ? [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2.6, strokeColor:color, fillColor:color, fillOpacity:1, strokeWeight:1}, offset:'20px', repeat:'90px'}]
+      : [{icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale:2, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'18px', repeat:'120px'},{icon:{path:google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale:2, strokeColor:color, fillColor:color, fillOpacity:1}, offset:'80px', repeat:'120px'}];
+    calSentidosLines.push(new google.maps.Polyline({path, strokeColor:color, strokeOpacity:0.9, strokeWeight:3.5, icons, zIndex:27, clickable:false, map:calMap}));
+  }
+}
+function _codPath(cod, rev){
+  const f=calFeatIndex[cod]; if(!f||!f.geometry) return null;
+  const g=f.geometry; const lines=g.type==='MultiLineString'?g.coordinates:[g.coordinates];
+  let pts=[]; for(const ln of lines) pts=pts.concat(ln);
+  if(rev) pts=pts.slice().reverse();
+  return pts.map(c=>({lat:c[1],lng:c[0]}));
 }
 window.calToggleSentidos=async ()=>{
   calSentidosOn=!calSentidosOn;
@@ -2136,6 +2153,13 @@ function calViaEditarForm(cod){
     </div>
     <label style="font-size:11px;color:#94a3b8">Orientación: <span id="cal-ed-angv">${ang0}</span>°</label>
     <input type="range" min="-90" max="90" step="1" value="${ang0}" oninput="calViaOrientarLive(${cod},this.value)" onchange="calViaOrientarGuardar(${cod},this.value)" style="width:100%;margin-top:2px">
+    <div style="font-size:11px;color:#94a3b8;margin:10px 0 3px">Sentido de circulación</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" style="background:rgba(168,85,247,0.22);color:#d8b4fe" onclick="calViaSentido(${cod},'u')">➡️ Único</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaInvertir(${cod})">🔄 Invertir</button>
+      <button class="btn-sm" style="background:rgba(56,189,248,0.22);color:#bae6fd" onclick="calViaSentido(${cod},'b')">↔️ Doble</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaSentido(${cod},'')">✖ Quitar</button>
+    </div>
   </div>`);
 }
 window.calEditarGuardarVia=(cod)=>{
@@ -2182,6 +2206,26 @@ window.calViaOrientarLive=(cod,val)=>{   // mientras arrastra el deslizador (vis
 window.calViaOrientarGuardar=(cod,val)=>{ // al soltar el deslizador (guarda)
   if(!isAdmin) return; const ang=_calSetAng(cod,val); calRefrescarNombres();
   setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{ang}}}, {merge:true}).catch(()=>{});
+};
+// Editar el SENTIDO de una calle (admin): 'u' único, 'b' doble, '' quitar corrección
+window.calViaSentido=async (cod,sent)=>{
+  if(!isAdmin) return;
+  if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{};
+  calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {sent});
+  if(!calSentidosData) await calCargarSentidos();
+  if(!calSentidosOn){ calToggleSentidos(); } else { calSentidosRedibujar(); }
+  setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{sent}}}, {merge:true})
+    .then(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML = sent? ('✅ Sentido: '+(sent==='u'?'único (si va al revés, pulsa 🔄)':'doble')) : '✅ Corrección de sentido quitada.'; })
+    .catch(()=>{ const b=$('cal-barra-info'); if(b) b.innerHTML='⚠️ No se pudo guardar.'; });
+};
+window.calViaInvertir=async (cod)=>{
+  if(!isAdmin) return;
+  if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{};
+  const cur=calFixes.vias[cod]||{}; if(cur.sent!=='u'){ const b=$('cal-barra-info'); if(b) b.innerHTML='Primero marca ➡️ Único.'; return; }
+  const rev=!cur.rev; calFixes.vias[cod]=Object.assign({}, cur, {rev});
+  if(!calSentidosData) await calCargarSentidos();
+  if(!calSentidosOn){ calToggleSentidos(); } else { calSentidosRedibujar(); }
+  setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{rev}}}, {merge:true}).catch(()=>{});
 };
 // Desde el panel de admin: abre el Callejero directamente en modo editar
 window.abrirCallejeroEditar=async ()=>{
