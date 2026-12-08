@@ -1074,7 +1074,7 @@ let calSel2=null, calSelY=null, calCruces=null, calParalelas=null, calExtremos=n
 let calRuta=[], calRutaSet=new Set(), calRutaOrigen=null, calRutaDestino=null, calRutaMsg='', calRutaDestNom='', calRutaDestVia='', calRutaPolyline=null;
 let calOrden=null, calOrdenCorrecto=[], calOrdenUser=[], calOrdenBaraja=[];
 let calOrdenMarkers=[], calOrdenSet=new Set();
-let calNombres=false, calLabelOverlay=null, calColocandoNombre=null, calCruceEditA=null, calDibujando=false, calDibujoPts=[], calDibujoLine=null, calTrazadoCod=null;
+let calNombres=false, calLabelOverlay=null, calColocandoNombre=null, calCruceEditA=null, calDibujando=false, calDibujoPts=[], calDibujoLine=null, calTrazadoCod=null, calTrazadoLine=null;
 // Escribe el cartel de info DENTRO del mapa (visible también a pantalla completa)
 function calSetInfo(html){
   calInfoHtml = html || '';
@@ -1343,12 +1343,14 @@ window.calSetModo=async (m)=>{
 // Clic directo sobre una calle (feature de Google)
 function calClickFeature(ev){
   if(calDibujando){ calDibujoAdd(ev.latLng); return; }
+  if(calTrazadoCod!=null){ return; } // editando longitud: la línea editable maneja el arrastre
   if(calModo==='recorridos'){ calRecPunto(ev.latLng); return; }
   const f=ev.feature; calElegir(f.getProperty('cod'), f.getProperty('n'));
 }
 // Clic en el mapa cerca de una calle: busca la más cercana dentro de tolerancia
 function calClickMapa(ev){
   if(calDibujando){ calDibujoAdd(ev.latLng); return; }
+  if(calTrazadoCod!=null){ return; } // editando longitud: la línea editable maneja el arrastre
   if(calColocandoNombre!=null){ calGuardarPosNombre(ev.latLng); return; }
   if(calModo==='recorridos'){ calRecPunto(ev.latLng); return; }
   if(!calRaw.length) return;
@@ -2386,51 +2388,61 @@ window.calNuevaCalleGuardar=()=>{
   calViaEditarForm(cod);   // abre su ficha para cruces/sentido
 };
 // ======== MODIFICAR LONGITUD/TRAZADO de una calle EXISTENTE (admin) ========
-// Carga el trazado actual; el admin alarga (tocando el mapa) o acorta (quitando puntos) y guarda.
+// Línea EDITABLE de Google: el admin arrastra los extremos (para alargar/acortar) y los
+// vértices (para ajustar el recorrido); los puntos huecos del medio añaden vértices.
 window.calViaTrazado=(cod)=>{
   if(!isAdmin) return;
-  calCruceEditA=null; calColocandoNombre=null; calTrazadoCod=cod;
-  const f=calFeatIndex[cod]; const base=[];
+  calCruceEditA=null; calColocandoNombre=null; calDibujando=false; calDibujoPts=[];
+  if(calTrazadoLine){ calTrazadoLine.setMap(null); calTrazadoLine=null; }
+  calTrazadoCod=cod;
+  const f=calFeatIndex[cod]; const path=[];
   if(f && f.geometry && f.geometry.coordinates){
     const cs=f.geometry.coordinates;
-    if(f.geometry.type==='MultiLineString'){ cs.forEach(l=>l.forEach(p=>base.push([p[0],p[1]]))); }
-    else { cs.forEach(p=>base.push([p[0],p[1]])); }
+    if(f.geometry.type==='MultiLineString'){ cs.forEach(l=>l.forEach(p=>path.push({lat:p[1],lng:p[0]}))); }
+    else { cs.forEach(p=>path.push({lat:p[1],lng:p[0]})); }
   }
-  calDibujando=true; calDibujoPts=base;
-  if(calDibujoLine){ calDibujoLine.setMap(null); calDibujoLine=null; }
-  calDibujoRedibujar();
+  calTrazadoLine=new google.maps.Polyline({
+    path, editable:true, draggable:false,
+    strokeColor:'#22c55e', strokeOpacity:0.95, strokeWeight:5, zIndex:70, map:calMap
+  });
   if(calBBoxIndex[cod] && typeof calIrBBox==='function') calIrBBox(calBBoxIndex[cod]);
-  const barra=$('cal-barra-info'); if(barra) barra.innerHTML='📏 <b>Longitud/trazado</b>: toca el mapa para <b>alargar</b> la calle; <b>↩ Quitar último</b> para <b>acortarla</b>. Luego guarda.';
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML='📏 <b>Longitud/trazado</b>: arrastra con el ratón los <b>puntos de las puntas</b> para darle la longitud que quieras; arrastra cualquier punto para ajustar el recorrido; los puntos huecos del medio añaden vértices. Luego guarda.';
   calTrazadoPanel(cod);
 };
 function calTrazadoPanel(cod){
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">📏 Longitud / trazado — <b>${_escAttr(calViaNombre[cod]||'')}</b></div>
-    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Puntos del trazado: <b id="cal-nv-count">${calDibujoPts.length}</b>. Toca el mapa para <b>alargar</b>; quita puntos para <b>acortar</b>.</div>
+    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Arrastra con el ratón los <b>extremos</b> de la calle para darle la longitud que quieras. Arrastra cualquier punto para ajustar el recorrido; los puntos huecos del medio añaden vértices.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calTrazadoGuardar()">💾 Guardar trazado</button>
-      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calNuevaCalleDeshacer()">↩ Quitar último</button>
-      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calNuevaCalleCancel()">✖ Cancelar</button>
+      <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calTrazadoGuardar()">💾 Guardar</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calTrazadoCancel()">✖ Cancelar</button>
     </div>
   </div>`);
 }
 window.calTrazadoGuardar=()=>{
-  if(!isAdmin) return; const cod=calTrazadoCod; if(cod==null) return;
+  if(!isAdmin) return; const cod=calTrazadoCod; if(cod==null || !calTrazadoLine) return;
   const barra=$('cal-barra-info');
-  if(calDibujoPts.length<2){ if(barra) barra.innerHTML='⚠️ Deja al menos 2 puntos en el trazado.'; return; }
-  const coords=calDibujoPts.slice();
-  const flat=[]; coords.forEach(p=>flat.push(p[0],p[1]));
+  const p=calTrazadoLine.getPath(); const coords=[];
+  for(let i=0;i<p.getLength();i++){ const ll=p.getAt(i); coords.push([ Math.round(ll.lng()*1e6)/1e6, Math.round(ll.lat()*1e6)/1e6 ]); }
+  if(coords.length<2){ if(barra) barra.innerHTML='⚠️ El trazado necesita al menos 2 puntos.'; return; }
+  const flat=[]; coords.forEach(c=>flat.push(c[0],c[1]));
   if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{}; calFixes.vias[cod]=Object.assign({}, calFixes.vias[cod], {geo:flat});
+  calTrazadoLine.setMap(null); calTrazadoLine=null; calTrazadoCod=null;
   _aplicarGeoVia(cod, coords);
-  calDibujando=false; calDibujoPts=[]; calTrazadoCod=null;
-  if(calDibujoLine){ calDibujoLine.setMap(null); calDibujoLine=null; }
   calActualizarVista();
   calSel=cod; if(calMap) calMap.data.setStyle(calEstiloVia);
   if(calNombres && typeof calRefrescarNombres==='function') calRefrescarNombres();
   setDoc(doc(db,'callejero','fixes'), {vias:{[cod]:{geo:flat}}}, {merge:true})
-    .then(()=>{ if(barra) barra.innerHTML='✅ Trazado actualizado para «'+(calViaNombre[cod]||'')+'».'; })
-    .catch(()=>{ if(barra) barra.innerHTML='⚠️ No se pudo guardar el trazado.'; });
+    .then(()=>{ if(barra) barra.innerHTML='✅ Longitud/trazado actualizado para «'+(calViaNombre[cod]||'')+'».'; })
+    .catch(()=>{ if(barra) barra.innerHTML='⚠️ No se pudo guardar.'; });
   calViaEditarForm(cod);
+};
+window.calTrazadoCancel=()=>{
+  const cod=calTrazadoCod;
+  if(calTrazadoLine){ calTrazadoLine.setMap(null); calTrazadoLine=null; }
+  calTrazadoCod=null;
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML='';
+  if(cod!=null) calViaEditarForm(cod); else calSetInfo('');
 };
 // Desde el panel de admin: abre el Callejero directamente en modo editar
 window.abrirCallejeroEditar=async ()=>{
