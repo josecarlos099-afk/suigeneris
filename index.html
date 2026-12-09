@@ -1489,14 +1489,18 @@ window.calMetroResp=(nom)=>{
     </div></div>`);
 };
 // ============ MODO CARRETERAS Y AUTOVÍAS (referencia: salidas y destinos) ============
-let calCarreteras=null, calCarrLines=[];
+let calCarreteras=null, calCarrLines=[], calCarrMarkers=[], calCarrInfo=null;
 async function calCargarCarreteras(){ if(calCarreteras) return calCarreteras; try{ const r=await fetch('callejero/data/cal_carreteras.json'); calCarreteras=await r.json(); }catch(e){ calCarreteras={carreteras:[]}; } return calCarreteras; }
-function calCarrBorrar(){ calCarrLines.forEach(l=>l.setMap(null)); calCarrLines=[]; }
+function calCarrBorrar(){ calCarrLines.forEach(l=>l.setMap(null)); calCarrLines=[]; calCarrMarkers.forEach(m=>m.setMap(null)); calCarrMarkers=[]; if(calCarrInfo) calCarrInfo.close(); }
+const _CARR_COL={'Grandes vías':'#D4500A','Rondas y accesos urbanos':'#2563eb','Red secundaria y enlaces':'#16a34a'};
+function _carrCol(g){ return _CARR_COL[g]||'#D4500A'; }
+function _carrPolys(geo){ return (geo||[]).map(line=>line.map(p=>({lat:p[1],lng:p[0]}))); }
 window.calCarreterasMenu=(filtro)=>{
   calCarrBorrar();
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:14px;font-weight:700;color:#D4500A;margin-bottom:3px">🛣️ Carreteras y autovías</div>
-    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Red de carreteras de Málaga. Toca una para ver sus salidas y a dónde llevan.</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Red de carreteras de Málaga. Toca una para ver su trazado y sus salidas en el mapa.</div>
+    <button class="btn-sm" style="width:100%;box-sizing:border-box;background:rgba(212,80,10,0.2);color:#ffd9bf;border:1px solid rgba(212,80,10,.5);margin-bottom:8px" onclick="calCarreterasVerTodas()">🗺️ Ver todas en el mapa</button>
     <input id="cal-carr-buscar" oninput="calCarreterasFiltrar(this.value)" placeholder="🔎 Buscar (A-357, aeropuerto, Cártama…)" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin-bottom:6px">
     <div id="cal-carr-list"></div>
   </div>`);
@@ -1522,23 +1526,48 @@ window.calCarreterasFiltrar=(filtro)=>{
   });
   cont.innerHTML=html;
 };
-function calCarrResaltar(c){
+function calCarrDibujar(c){
   calCarrBorrar();
-  const nombres=(c.vias||[]).map(s=>s.toLowerCase());
-  if(!nombres.length || !calMap || !calRaw.length) return false;
-  const bounds=new google.maps.LatLngBounds(); let any=false;
-  calRaw.forEach(v=>{ const n=(v.n||'').toLowerCase(); if(nombres.some(x=>n.includes(x))){
-    const f=calFeatIndex[v.cod]; if(!f||!f.geometry) return;
-    const parts=f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates];
-    parts.forEach(line=>{ const path=line.map(p=>({lat:p[1],lng:p[0]})); path.forEach(pt=>{bounds.extend(pt);any=true;});
-      calCarrLines.push(new google.maps.Polyline({path, strokeColor:'#D4500A', strokeOpacity:0.9, strokeWeight:7, zIndex:30, clickable:false, map:calMap})); });
-  } });
-  if(any) calMap.fitBounds(bounds);
+  if(!calMap) return false;
+  const bounds=new google.maps.LatLngBounds(); let any=false; const col=_carrCol(c.grupo);
+  _carrPolys(c.geo).forEach(path=>{ if(path.length<2) return;
+    calCarrLines.push(new google.maps.Polyline({path, strokeColor:col, strokeOpacity:0.95, strokeWeight:6, zIndex:32, clickable:false, map:calMap}));
+    path.forEach(pt=>{bounds.extend(pt);any=true;}); });
+  if(!calCarrInfo) calCarrInfo=new google.maps.InfoWindow();
+  (c.marcadores||[]).forEach(mk=>{
+    const pos={lat:mk.lat,lng:mk.lng}; bounds.extend(pos); any=true;
+    const m=new google.maps.Marker({position:pos, map:calMap, zIndex:33, title:'Salida '+(mk.n||''),
+      label:{text:String(mk.n||'•'),color:'#fff',fontSize:'10px',fontWeight:'800'},
+      icon:{path:google.maps.SymbolPath.CIRCLE, scale:11, fillColor:col, fillOpacity:1, strokeColor:'#fff', strokeWeight:2}});
+    m.addListener('click',()=>{ calCarrInfo.setContent('<div style="font-family:system-ui;max-width:230px;color:#111;font-size:13px"><b>'+_escAttr(c.cod)+' · Salida '+_escAttr(String(mk.n||''))+'</b>'+(mk.destino?'<br><span style="color:#333">'+_escAttr(mk.destino)+'</span>':'')+'</div>'); calCarrInfo.open(calMap,m); });
+    calCarrMarkers.push(m);
+  });
+  if(any) calMap.fitBounds(bounds,50);
   return any;
+};
+window.calCarreterasVerTodas=()=>{
+  calCarrBorrar();
+  const data=(calCarreteras&&calCarreteras.carreteras)||[];
+  const bounds=new google.maps.LatLngBounds(); let any=false;
+  data.forEach(c=>{ const col=_carrCol(c.grupo);
+    _carrPolys(c.geo).forEach(path=>{ if(path.length<2) return;
+      calCarrLines.push(new google.maps.Polyline({path, strokeColor:col, strokeOpacity:0.85, strokeWeight:3, zIndex:28, clickable:false, map:calMap}));
+      path.forEach(pt=>{bounds.extend(pt);any=true;}); }); });
+  if(any && calMap) calMap.fitBounds(bounds,40);
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:14px;font-weight:700;color:#D4500A;margin-bottom:4px">🗺️ Todas las carreteras</div>
+    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Red completa sobre el mapa.</div>
+    <div style="font-size:11px;color:#e5e7eb;line-height:1.9">
+      <span style="color:#D4500A;font-weight:800">━━</span> Grandes vías &nbsp;
+      <span style="color:#2563eb;font-weight:800">━━</span> Rondas y accesos &nbsp;
+      <span style="color:#16a34a;font-weight:800">━━</span> Red secundaria</div>
+    <button class="btn-sm" style="margin-top:10px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calCarreterasMenu('')">⬅︎ Lista</button>
+  </div>`);
 };
 window.calCarreteraVer=(i)=>{
   const data=(calCarreteras&&calCarreteras.carreteras)||[]; const c=data[i]; if(!c) return;
-  const resaltada=calCarrResaltar(c);
+  const resaltada=calCarrDibujar(c);
+  const nMarc=(c.marcadores||[]).length;
   const salHtml=(arr)=>arr.map(s=>`<div style="display:flex;gap:8px;margin:3px 0;font-size:12px"><span style="color:#f59e0b;font-weight:800;min-width:38px">${_escAttr(s.n||'')}</span><span style="color:#e5e7eb">${_escAttr(s.destino||'')}</span></div>`).join('');
   let html=`<div class="cal-ficha">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
@@ -1549,7 +1578,7 @@ window.calCarreteraVer=(i)=>{
   if(c.sentidos){ c.sentidos.forEach(se=>{ html+=`<div style="font-size:12px;color:#38bdf8;font-weight:700;margin:8px 0 2px">${_escAttr(se.dir||'')}</div>`; if(se.salidas&&se.salidas.length) html+=salHtml(se.salidas); if(se.nota) html+=`<div style="font-size:11px;color:#94a3b8;margin-top:3px">${_escAttr(se.nota)}</div>`; }); }
   else if(c.salidas){ html+=`<div style="font-size:12px;color:#38bdf8;font-weight:700;margin:8px 0 2px">Salidas</div>`+salHtml(c.salidas); }
   if(c.notas){ (Array.isArray(c.notas)?c.notas:[c.notas]).forEach(n=>{ html+=`<div style="font-size:11px;color:#cbd5e1;margin-top:8px;border-left:2px solid rgba(212,80,10,.5);padding-left:8px">${_escAttr(n)}</div>`; }); }
-  if(resaltada) html+=`<div style="font-size:11px;color:#94a3b8;margin-top:8px">🟧 Resaltada en el mapa.</div>`;
+  if(resaltada) html+=`<div style="font-size:11px;color:#94a3b8;margin-top:8px">🗺️ Trazado en el mapa${nMarc?` · ${nMarc} salida${nMarc>1?'s':''} marcada${nMarc>1?'s':''} (toca un círculo para ver su destino)`:''}.</div>`;
   html+=`<button class="btn-sm" style="margin-top:10px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calCarreterasMenu('')">⬅︎ Todas</button></div>`;
   calSetInfo(html);
 };
