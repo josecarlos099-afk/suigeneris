@@ -1,0 +1,305 @@
+{
+  "fuente": "Red de carreteras del municipio de Málaga (documento SUI GENERIS)",
+  "carreteras": [
+    {
+      "cod": "A-7",
+      "nombre": "Autovía del Mediterráneo (Hiperronda)",
+      "grupo": "Grandes vías",
+      "desc": "Circunvala Málaga por el norte dentro del término municipal.",
+      "sentidos": [
+        {
+          "dir": "Sentido Cádiz",
+          "salidas": [
+            { "n": "978A", "destino": "El Palo, Av. Juan Sebastián Elcano" },
+            { "n": "979", "destino": "Cerrado Calderón, Paseo Marítimo, Pedregalejo" },
+            { "n": "981A", "destino": "Paseo Sancha, Limonar" },
+            { "n": "981B", "destino": "Fuente Olletas, Ciudad Jardín" },
+            { "n": "982", "destino": "Ciudad Jardín, Av. Jacinto Benavente, La Rosaleda" },
+            { "n": "983", "destino": "A-45 Córdoba-Granada-Sevilla" },
+            { "n": "986", "destino": "Salida MA-20" },
+            { "n": "988", "destino": "AP-46" },
+            { "n": "989", "destino": "Puerto de la Torre, Almogía (A-7075)" },
+            { "n": "992", "destino": "A-357, Cártama, CTM, Mercamálaga, PTA (en la bifurcación de delante: A-7076 Málaga, Campanillas, Parque Cementerio) · Málaga, A-357" },
+            { "n": "995", "destino": "Alhaurín de la Torre, Churriana" }
+          ]
+        },
+        {
+          "dir": "Sentido Almería",
+          "salidas": [
+            { "n": "995", "destino": "Alhaurín de la Torre, Churriana" },
+            { "n": "992", "destino": "A-357 Cártama, CTM, Mercamálaga, PTA · Málaga, A-357" },
+            { "n": "989", "destino": "Puerto de la Torre, Almogía (A-7075)" },
+            { "n": "988", "destino": "AP-46, Córdoba, Granada, Sevilla" },
+            { "n": "986", "destino": "Salida MA-20" },
+            { "n": "985B", "destino": "MA-20, Málaga Centro, Puerto, Aeropuerto" },
+            { "n": "983", "destino": "A-45 Córdoba-Granada-Sevilla" },
+            { "n": "981A", "destino": "Paseo Sancha, Limonar" },
+            { "n": "979", "destino": "Cerrado Calderón, Paseo Marítimo, Pedregalejo" },
+            { "n": "978A", "destino": "El Palo, Av. Juan Sebastián Elcano" },
+            { "n": "978B", "destino": "La Cala del Moral, El Candado, Olías, La Araña, MA-24" }
+          ]
+        }
+      ],
+      "notas": [
+        "Viaductos de la A-7 en el término municipal de Málaga (altura Alhaurín de la Torre): del Guadalhorce 800 m; L.A.V. Málaga–Madrid 600 m; Arroyo Los Ruices 221 m; Arroyo España; Arroyo de la Salud; Arroyo del Cuarto; Arroyo de los Ángeles; Arroyo Toquero 173 m; Mayorazgo 320 m; Jaboneros 327 m; Gálica 250 m; Totalán 400 m (altura Rincón de la Victoria)."
+      ]
+    },
+    {
+      "cod": "A-45",
+      "nombre": "Autovía de Málaga",
+      "grupo": "Grandes vías",
+      "desc": "Córdoba – Málaga."
+    },
+    {
+      "cod": "AP-46",
+      "nombre": "Autopista del Guadalmedina",
+      "grupo": "Grandes vías",
+      "desc": "Alto de las Pedrizas – Málaga.",
+      "salidas": [
+        { "n": "24A", "destino": "Málaga, Centro, Almería (otro ramal: Torremolinos, Aeropuerto, Málaga oeste, Puerto, Algeciras)" },
+        { "n": "24B", "destino": "A-7075, Puerto de la Torre, Almogía" }
+      ]
+    },
+    {
+      "cod": "A-357",
+      "nombre": "Autovía del Guadalhorce",
+      "grupo": "Grandes vías",
+      "desc": "Campillos – Málaga, por el valle del Guadalhorce. En ella están Av. Blas Infante, Av. Andrés Llordén y Av. Duque de Ahumada.",
+      "vias": ["Blas Infante", "Andrés Llordén", "Duque de Ahumada"],
+      "sentidos": [
+        {
+          "dir": "Dirección Cártama",
+          "salidas": [
+            { "n": "68", "destino": "Hospital Clínico, Universidad, Palacio de Ferias" },
+            { "n": "67", "destino": "Ampliación Universidad, El Viso" },
+            { "n": "65", "destino": "A-7, Algeciras, Almería – AP-46, A-45, Córdoba – CTM" },
+            { "n": "62", "destino": "A-7054, Campanillas, Mercamálaga (antes, cartel A-357 Cártama, Parque Cementerio, CTM; enlaza también con la A-7054)" },
+            { "n": "61", "destino": "A-7056, PTA" }
+          ]
+        },
+        {
+          "dir": "Dirección Málaga",
+          "salidas": [
+            { "n": "61", "destino": "A-7056, PTA, Campanillas" },
+            { "n": "62", "destino": "A-7056, Campanillas, Polígonos Industriales, Mercamálaga" },
+            { "n": "63", "destino": "A-7, Algeciras, Almería – AP-46, A-45, Córdoba" },
+            { "n": "67", "destino": "Ampliación Universidad, El Viso" },
+            { "n": "68", "destino": "Hospital Clínico, Universidad, Palacio de Ferias" },
+            { "n": "70", "destino": "Palacio de Ferias – MA-20, Aeropuerto – Algeciras, Cádiz – Almería, Córdoba" }
+          ]
+        }
+      ]
+    },
+    {
+      "cod": "A-404",
+      "nombre": "Coín – Churriana",
+      "grupo": "Grandes vías",
+      "desc": "Desde la MA-21, sube por la carretera de Coín en Churriana."
+    },
+    {
+      "cod": "A-7000",
+      "nombre": "Colmenar – Málaga",
+      "grupo": "Grandes vías",
+      "desc": "Por los Montes de Málaga."
+    },
+    {
+      "cod": "A-7075",
+      "nombre": "Málaga – Antequera",
+      "grupo": "Grandes vías",
+      "desc": "Por Villanueva de la Concepción (carretera de Almogía). Desde la salida de Av. Valle Inclán a Av. de Carlos Haya, pasando por el Puerto de la Torre. Son Av. Carlos de Haya, Av. Lope de Vega y C/ Lope de Rueda.",
+      "vias": ["Carlos de Haya", "Lope de Vega", "Lope de Rueda", "Valle Inclán"]
+    },
+    {
+      "cod": "A-7076",
+      "nombre": "Málaga – Campanillas (antigua MA-405)",
+      "grupo": "Grandes vías",
+      "desc": "Por el Parque Cementerio. Desde C/ Navarro Ledesma (altura de Castañón de Mena) hasta la A-7054 (altura de Famadesa), pasando por los Asperones. Son también Av. Marcelino Camacho y Camino Santa Inés.",
+      "vias": ["Navarro Ledesma", "Marcelino Camacho", "Santa Inés"]
+    },
+    {
+      "cod": "MA-20",
+      "nombre": "Carretera de Circunvalación (12 km)",
+      "grupo": "Rondas y accesos urbanos",
+      "desc": "Comienza en el entrenudo de la MA-21 y la AP-7 desde Cádiz (km 997) y finaliza en el entrenudo de la MA-20 y la Hiperronda A-7 (km 985).",
+      "notas": [
+        "En la salida 7, dirección Las Virreinas, añadir: salida Prosper Mérimée, Plaza José Bergamín.",
+        "En la salida 8, dirección Torremolinos, añadir: Centro Ciudad, Av. Andalucía (es el desvío de la izquierda)."
+      ]
+    },
+    {
+      "cod": "MA-21",
+      "nombre": "Torremolinos – Av. Velázquez",
+      "grupo": "Rondas y accesos urbanos",
+      "vias": ["Velázquez"],
+      "sentidos": [
+        {
+          "dir": "Dirección Torremolinos",
+          "salidas": [
+            { "n": "4A", "destino": "MA-22 – Puerto – Polígonos Industriales – Parque Comercial (más adelante salida 4 Polígonos – Parque Comercial, pero es la misma salida)" },
+            { "n": "3B", "destino": "Makro" },
+            { "n": "2", "destino": "N-348 – Aeropuerto – San Julián" },
+            { "n": "1", "destino": "A-404 – Churriana – Alhaurín – Coín – Parque Comercial" },
+            { "n": "0", "destino": "E-15 A-7 – Benalmádena – Algeciras" }
+          ]
+        },
+        {
+          "dir": "Dirección Málaga",
+          "salidas": [
+            { "n": "1", "destino": "A-404 – Churriana – Alhaurín – Coín – Parque Comercial" },
+            { "n": "2", "destino": "N-348, Aeropuerto – San Julián (al cogerla salimos a Camino Loma de San Julián)" },
+            { "n": "4A", "destino": "MA-22, Puerto, Guadalhorce, Parque Comercial" },
+            { "n": "Fin", "destino": "Av. Velázquez, Centro Urbano, Palacio de Deportes · Palacio de Ferias, Motril, Antequera, Sevilla, Granada · MA-20, Benalmádena, Algeciras, Cádiz" }
+          ]
+        }
+      ],
+      "notas": [
+        "Hay un acceso al polígono Villarosa por una gasolinera Repsol a la altura de la Ford (Carretera Guadalmar).",
+        "Hay un desvío al PE Azucarera por C/ Almáchar; más adelante otro a C/ Pepita Barrientos que enlaza con C/ Casares (por aquí se llega a Cervezas Victoria)."
+      ]
+    },
+    {
+      "cod": "MA-22",
+      "nombre": "Acceso al Puerto de Málaga",
+      "grupo": "Rondas y accesos urbanos",
+      "desc": "Desde el inicio de la Ctra. Azucarera Intelhorce (altura del BAUHAUS), Av. Manuel Alvar y C/ Pacífico.",
+      "vias": ["Manuel Alvar", "Pacífico"]
+    },
+    {
+      "cod": "MA-23",
+      "nombre": "Acceso al Aeropuerto de Málaga",
+      "grupo": "Rondas y accesos urbanos",
+      "desc": "MA-20 en su salida 3 (Guadalmar) – Aeropuerto de Málaga Costa del Sol (AGP)."
+    },
+    {
+      "cod": "MA-24",
+      "nombre": "Acceso a Málaga Este (ronda este)",
+      "grupo": "Rondas y accesos urbanos",
+      "desc": "Conecta la A-7 con la zona este a la altura de La Araña. Desde el km 978B (MA-20, 997) y regresa en el km 973 (MA-20, 985) tras cruzar el Arroyo Gálica y el Arroyo Totalán. Da acceso también a la Cala del Moral.",
+      "sentidos": [
+        {
+          "dir": "Dirección Rincón",
+          "salidas": [
+            { "n": "5", "destino": "A-7001 Olías" },
+            { "n": "4", "destino": "Málaga Este, El Palo" },
+            { "n": "3", "destino": "La Araña" },
+            { "n": "2", "destino": "N-340 La Cala del Moral" },
+            { "n": "1", "destino": "MA-3202 (antigua N-185), Totalán, Centro Comercial Rincón de la Victoria" }
+          ]
+        },
+        {
+          "dir": "Dirección Málaga",
+          "nota": "Igual que dirección Rincón, pero no existe la salida 5."
+        }
+      ]
+    },
+    {
+      "cod": "A-7001",
+      "nombre": "Olías – MA-24",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde Olías hasta C/ Almería."
+    },
+    {
+      "cod": "A-7050",
+      "nombre": "MA-21 – Churriana",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Camino del Pilar."
+    },
+    {
+      "cod": "A-7052",
+      "nombre": "Churriana – Estación de Cártama",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde viveros Guzmán a la A-7057."
+    },
+    {
+      "cod": "A-7054",
+      "nombre": "Málaga – Pizarra (antigua MA-401)",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde Gta. Ingeniero Domínguez de Gor, Av. José Ortega y Gasset (dejándola a la altura de Mercamálaga), pasando por C/ José Calderón, Glorieta Plácido Fernández Viagas, Av. Profesor García Rodeja, Travesía Maqueda y Estación de Cártama hasta Pizarra.",
+      "vias": ["Ortega y Gasset", "José Calderón", "García Rodeja"]
+    },
+    {
+      "cod": "A-7054R",
+      "nombre": "A-7054 – Polígono Guadalhorce",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Parte de la Ctra. Azucarera-Intelhorce, desde la Gta. Ingeniero Domínguez de Gor."
+    },
+    {
+      "cod": "A-7055",
+      "nombre": "A-7054 – Estación de ferrocarril de Campanillas (antigua MA-406)",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde C/ José Calderón hasta la estación de tren de Campanillas. Es la C/ Ruiz y Maíquez, hasta la intersección con Cno. Antiguo de Cártama y Portales de la Victoria.",
+      "vias": ["Ruiz y Maíquez"]
+    },
+    {
+      "cod": "A-7056",
+      "nombre": "Acceso al PTA desde la A-357",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Salida 61 hasta Gta. Plácido Fernández Viagas."
+    },
+    {
+      "cod": "A-7057",
+      "nombre": "Cártama – Estación de Cártama",
+      "grupo": "Red secundaria y enlaces"
+    },
+    {
+      "cod": "A-7058",
+      "nombre": "Campanillas – A-7075 (antigua MA-415)",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde C/ Samaniego (cruce con la A-7076), pasando por la Huertecilla Mañas y Colmenarejo, hasta enganchar casi con la A-7075. CEMI la rotula A-7058 La Fresneda."
+    },
+    {
+      "cod": "MA-3101",
+      "nombre": "A-45 – Casabermeja",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Por Los Gámez. Rotonda de salida al Pantano del Agujero."
+    },
+    {
+      "cod": "MA-3103",
+      "nombre": "A-7000 – MA-3111",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde Venta Galvey a Puerto de la Bolina."
+    },
+    {
+      "cod": "MA-3110",
+      "nombre": "Olías – Totalán",
+      "grupo": "Red secundaria y enlaces"
+    },
+    {
+      "cod": "MA-3111",
+      "nombre": "Olías – Comares",
+      "grupo": "Red secundaria y enlaces"
+    },
+    {
+      "cod": "MA-3202",
+      "nombre": "MA-24 – MA-3110",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Desde Carrefour del Rincón de la Victoria a Totalán. Acceso por la MA-24 en la salida 1 en ambos sentidos."
+    },
+    {
+      "cod": "MA-3402",
+      "nombre": "A-7075 – Almogía",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Pasa por la presa de Casasola."
+    },
+    {
+      "cod": "MA-401",
+      "nombre": "C/ Ucrania",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Une C/ Paquiro con la Ctra. Azucarera Intelhorce. Actualmente parece que no existe."
+    },
+    {
+      "cod": "MA-416",
+      "nombre": "Av. Comandante García Morato – A-7052",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Según JA pasa a ser A-7051, de la N-340 a Churriana (esta última también antigua).",
+      "vias": ["Comandante García Morato"]
+    },
+    {
+      "cod": "N-348",
+      "nombre": "Av. Comandante García Morato",
+      "grupo": "Red secundaria y enlaces",
+      "desc": "Enlaza con el túnel que hay debajo del aeropuerto y conecta con Camino Puente Rey.",
+      "vias": ["Comandante García Morato"]
+    }
+  ]
+}

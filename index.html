@@ -1022,6 +1022,7 @@ window.renderCallejero = () => {
                 <button class="cal-modo-btn" data-m="enlaces" onclick="calSetModo('enlaces')">🔗 Enlaces</button>
                 <button class="cal-modo-btn" data-m="barrios" onclick="calSetModo('barrios')">🏘️ Barrios</button>
                 <button class="cal-modo-btn" data-m="metro" onclick="calSetModo('metro')">🚇 Metro</button>
+                <button class="cal-modo-btn" data-m="carreteras" onclick="calSetModo('carreteras')">🛣️ Carreteras</button>
               </div>
             </div>
             <button class="cal-modo-btn" data-m="puntos" onclick="calSetModo('puntos')">📍 Puntos</button>
@@ -1304,10 +1305,11 @@ window.calSetModo=async (m)=>{
   calModo=m; calSel=null; calSel2=null; calSelY=null; calOrdenSet.clear(); calLimpiarMarcadores();
   calRecLimpiarMarcas();
   document.querySelectorAll('.cal-modo-btn').forEach(b=>b.classList.toggle('active', b.dataset.m===m));
-  const _grpEst=['estudiar','localiza','quevia','enlaces','barrios','metro'];
+  const _grpEst=['estudiar','localiza','quevia','enlaces','barrios','metro','carreteras'];
   const _de=document.getElementById('cal-drop-estudiar'); if(_de) _de.classList.toggle('active', _grpEst.includes(m));
   calCerrarDrops();
   calMetroBorrar();
+  calCarrBorrar();
   if(calMap) calMap.data.setStyle(calEstiloVia);
   // Capa de barrios: visible solo en modo Barrios
   if(m==='barrios'){ await calCargarBarrios(); await calCargarViaBarrio(); if(calBarriosLayer) calBarriosLayer.setMap(calMap); }
@@ -1337,6 +1339,10 @@ window.calSetModo=async (m)=>{
   else if(m==='metro'){ calAciertos=0; calFallos=0;
     if(barra) barra.innerHTML='🚇 <b>Metro</b>: líneas y estaciones. Toca una estación para ver su calle.';
     await calCargarMetro(); calMetroDibujar(); calMetroMenu();
+  }
+  else if(m==='carreteras'){
+    if(barra) barra.innerHTML='🛣️ <b>Carreteras y autovías</b>: toca una para ver sus salidas y a dónde llevan.';
+    await calCargarCarreteras(); calCarreterasMenu('');
   }
 };
 
@@ -1481,6 +1487,71 @@ window.calMetroResp=(nom)=>{
       <button class="btn-sm" style="background:#D4500A;color:#fff" onclick="calMetroQuiz()">Otra ▶</button>
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calMetroMenu()">⬅︎ Menú</button>
     </div></div>`);
+};
+// ============ MODO CARRETERAS Y AUTOVÍAS (referencia: salidas y destinos) ============
+let calCarreteras=null, calCarrLines=[];
+async function calCargarCarreteras(){ if(calCarreteras) return calCarreteras; try{ const r=await fetch('callejero/data/cal_carreteras.json'); calCarreteras=await r.json(); }catch(e){ calCarreteras={carreteras:[]}; } return calCarreteras; }
+function calCarrBorrar(){ calCarrLines.forEach(l=>l.setMap(null)); calCarrLines=[]; }
+window.calCarreterasMenu=(filtro)=>{
+  calCarrBorrar();
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:14px;font-weight:700;color:#D4500A;margin-bottom:3px">🛣️ Carreteras y autovías</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Red de carreteras de Málaga. Toca una para ver sus salidas y a dónde llevan.</div>
+    <input id="cal-carr-buscar" oninput="calCarreterasFiltrar(this.value)" placeholder="🔎 Buscar (A-357, aeropuerto, Cártama…)" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#e5e7eb;font-size:13px;margin-bottom:6px">
+    <div id="cal-carr-list"></div>
+  </div>`);
+  const el=$('cal-carr-buscar'); if(el){ el.value=filtro||''; }
+  calCarreterasFiltrar(filtro||'');
+};
+window.calCarreterasFiltrar=(filtro)=>{
+  const cont=$('cal-carr-list'); if(!cont) return;
+  const data=(calCarreteras&&calCarreteras.carreteras)||[];
+  const q=(filtro||'').toLowerCase().trim();
+  const txt=(c)=>(c.cod+' '+(c.nombre||'')+' '+(c.desc||'')+' '+JSON.stringify(c.sentidos||c.salidas||c.notas||'')).toLowerCase();
+  const vis=data.filter(c=>!q || txt(c).includes(q));
+  if(!vis.length){ cont.innerHTML='<div style="font-size:12px;color:#94a3b8;margin-top:6px">Sin resultados.</div>'; return; }
+  const grupos=[]; data.forEach(c=>{ const g=c.grupo||'Otras'; if(!grupos.includes(g)) grupos.push(g); });
+  let html='';
+  grupos.forEach(g=>{
+    const items=vis.filter(c=>(c.grupo||'Otras')===g);
+    if(!items.length) return;
+    html+=`<div style="font-size:11px;color:#f59e0b;font-weight:700;margin:10px 0 4px">${g}</div><div style="display:flex;flex-wrap:wrap;gap:5px">`;
+    items.forEach(c=>{ const i=data.indexOf(c);
+      html+=`<button class="btn-sm" title="${_escAttr(c.nombre||'')}" style="background:rgba(212,80,10,0.18);color:#ffd9bf;border:1px solid rgba(212,80,10,.45)" onclick="calCarreteraVer(${i})">${_escAttr(c.cod)}</button>`; });
+    html+=`</div>`;
+  });
+  cont.innerHTML=html;
+};
+function calCarrResaltar(c){
+  calCarrBorrar();
+  const nombres=(c.vias||[]).map(s=>s.toLowerCase());
+  if(!nombres.length || !calMap || !calRaw.length) return false;
+  const bounds=new google.maps.LatLngBounds(); let any=false;
+  calRaw.forEach(v=>{ const n=(v.n||'').toLowerCase(); if(nombres.some(x=>n.includes(x))){
+    const f=calFeatIndex[v.cod]; if(!f||!f.geometry) return;
+    const parts=f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates];
+    parts.forEach(line=>{ const path=line.map(p=>({lat:p[1],lng:p[0]})); path.forEach(pt=>{bounds.extend(pt);any=true;});
+      calCarrLines.push(new google.maps.Polyline({path, strokeColor:'#D4500A', strokeOpacity:0.9, strokeWeight:7, zIndex:30, clickable:false, map:calMap})); });
+  } });
+  if(any) calMap.fitBounds(bounds);
+  return any;
+};
+window.calCarreteraVer=(i)=>{
+  const data=(calCarreteras&&calCarreteras.carreteras)||[]; const c=data[i]; if(!c) return;
+  const resaltada=calCarrResaltar(c);
+  const salHtml=(arr)=>arr.map(s=>`<div style="display:flex;gap:8px;margin:3px 0;font-size:12px"><span style="color:#f59e0b;font-weight:800;min-width:38px">${_escAttr(s.n||'')}</span><span style="color:#e5e7eb">${_escAttr(s.destino||'')}</span></div>`).join('');
+  let html=`<div class="cal-ficha">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+      <span style="background:#D4500A;color:#fff;font-weight:800;border-radius:6px;padding:3px 9px;font-size:14px">${_escAttr(c.cod)}</span>
+      <span style="font-size:13px;font-weight:700;color:#e5e7eb">${_escAttr(c.nombre||'')}</span>
+    </div>`;
+  if(c.desc) html+=`<div style="font-size:12px;color:#cbd5e1;margin-bottom:6px">${_escAttr(c.desc)}</div>`;
+  if(c.sentidos){ c.sentidos.forEach(se=>{ html+=`<div style="font-size:12px;color:#38bdf8;font-weight:700;margin:8px 0 2px">${_escAttr(se.dir||'')}</div>`; if(se.salidas&&se.salidas.length) html+=salHtml(se.salidas); if(se.nota) html+=`<div style="font-size:11px;color:#94a3b8;margin-top:3px">${_escAttr(se.nota)}</div>`; }); }
+  else if(c.salidas){ html+=`<div style="font-size:12px;color:#38bdf8;font-weight:700;margin:8px 0 2px">Salidas</div>`+salHtml(c.salidas); }
+  if(c.notas){ (Array.isArray(c.notas)?c.notas:[c.notas]).forEach(n=>{ html+=`<div style="font-size:11px;color:#cbd5e1;margin-top:8px;border-left:2px solid rgba(212,80,10,.5);padding-left:8px">${_escAttr(n)}</div>`; }); }
+  if(resaltada) html+=`<div style="font-size:11px;color:#94a3b8;margin-top:8px">🟧 Resaltada en el mapa.</div>`;
+  html+=`<button class="btn-sm" style="margin-top:10px;background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calCarreterasMenu('')">⬅︎ Todas</button></div>`;
+  calSetInfo(html);
 };
 window.calRecGoogle=()=>{
   if(!calRecOrigen||!calRecDestino) return;
