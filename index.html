@@ -1076,7 +1076,7 @@ let calSel2=null, calSelY=null, calCruces=null, calParalelas=null, calExtremos=n
 let calRuta=[], calRutaSet=new Set(), calRutaOrigen=null, calRutaDestino=null, calRutaMsg='', calRutaDestNom='', calRutaDestVia='', calRutaPolyline=null;
 let calOrden=null, calOrdenCorrecto=[], calOrdenUser=[], calOrdenBaraja=[];
 let calOrdenMarkers=[], calOrdenSet=new Set();
-let calNombres=false, calLabelOverlay=null, calColocandoNombre=null, calCruceEditA=null, calDibujando=false, calDibujoPts=[], calDibujoLine=null, calTrazadoCod=null, calTrazadoLine=null;
+let calNombres=false, calLabelOverlay=null, calColocandoNombre=null, calCruceEditA=null, calContEditA=null, calDibujando=false, calDibujoPts=[], calDibujoLine=null, calTrazadoCod=null, calTrazadoLine=null;
 // Escribe el cartel de info DENTRO del mapa (visible también a pantalla completa)
 function _calPintarInfo(){
   const ext=$('cal-info-ext');
@@ -1385,7 +1385,7 @@ function calClickMapa(ev){
 }
 // Acción común según el modo (en "quevia" no se actúa al tocar el mapa)
 function calElegir(cod, nom){
-  if(calModo==='estudiar'){ calSel=cod; calMap.data.setStyle(calEstiloVia); if(calEditar&&isAdmin){ if(calCruceEditA!=null && cod!==calCruceEditA){ calCruceToggle(calCruceEditA, cod); } else { calViaEditarForm(cod); } } else { calInfoEstudiar(cod, nom); } }
+  if(calModo==='estudiar'){ calSel=cod; calMap.data.setStyle(calEstiloVia); if(calEditar&&isAdmin){ if(calContEditA!=null && cod!==calContEditA){ calContToggle(calContEditA, cod); } else if(calCruceEditA!=null && cod!==calCruceEditA){ calCruceToggle(calCruceEditA, cod); } else { calViaEditarForm(cod); } } else { calInfoEstudiar(cod, nom); } }
   else if(calModo==='localiza'){ calComprobarLocaliza(cod, nom); }
 }
 
@@ -2016,16 +2016,34 @@ window.calRespCallesDeBarrio=(cod)=>{
   calSetInfo(`<div class="cal-ficha" style="border-color:${col}">${msg}${_calBarrioPie('calCallesDeBarrio')}</div>`);
 };
 
+function _calContHtml(cod){
+  const g=(calFixes&&calFixes.vias&&calFixes.vias[cod])||{};
+  const cont=(g.cont||[]).map(c=>calViaNombre[c]).filter(Boolean);
+  if(!cont.length) return '';
+  return `<div style="margin-top:8px;font-size:12px"><span style="color:#38bdf8;font-weight:700">↔️ Continúa en:</span> <span style="color:#e5e7eb">${cont.map(_escAttr).join(' · ')}</span></div>`;
+}
+function _calConexFill(cod){
+  if(!$('cal-conex-'+cod)) return;
+  calCargarEnlaces().then(()=>{
+    const el=$('cal-conex-'+cod); if(!el) return;
+    const cr=(calCruces&&calCruces[cod])||[];
+    const nombres=[...new Set(cr.map(c=>calViaNombre[c]).filter(Boolean))];
+    if(nombres.length) el.innerHTML=`<div style="margin-top:6px;font-size:12px"><span style="color:#f59e0b;font-weight:700">🔗 Conexiones:</span> <span style="color:#cbd5e1">${nombres.slice(0,14).map(_escAttr).join(' · ')}${nombres.length>14?' …':''}</span></div>`;
+  }).catch(()=>{});
+}
 function calInfoEstudiar(cod, nom){
   const chips=CAL_PALETA.map(c=>`<button onclick="calPonColor(${cod},'${c}')" style="width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:${c};cursor:pointer" title="Poner este color"></button>`).join('');
   calSetInfo(`
     <div class="cal-ficha">
       <div class="cal-ficha-nom">${nom}</div>
+      ${_calContHtml(cod)}
+      <div id="cal-conex-${cod}"></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
         <span style="font-size:13px;color:var(--text2)">Color:</span>${chips}
         <button onclick="calPonColor(${cod},null)" class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1">Quitar</button>
       </div>
     </div>`);
+  _calConexFill(cod);
 }
 
 window.calPonColor=(cod,color)=>{
@@ -2314,6 +2332,7 @@ window.calToggleEditar=()=>{
 };
 // Editar el NOMBRE de una calle (admin, en modo editar + Estudiar)
 function calViaEditarForm(cod){
+  calCruceEditA=null; calContEditA=null;
   const nom=calViaNombre[cod]||'';
   const ang0=(calFixes&&calFixes.vias&&calFixes.vias[cod]&&calFixes.vias[cod].ang)||0;
   calSetInfo(`<div class="cal-ficha">
@@ -2325,6 +2344,7 @@ function calViaEditarForm(cod){
       <button class="btn-sm" style="background:#16a34a;color:#fff" onclick="calEditarGuardarVia(${cod})">💾 Guardar nombre</button>
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaColocarNombre(${cod})">📍 Colocar</button>
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaCruces(${cod})">🔗 Cruces</button>
+      <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaCont(${cod})">↔️ Continúa</button>
       <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calViaTrazado(${cod})">📏 Longitud</button>
     </div>
     <label style="font-size:11px;color:#94a3b8">Orientación: <span id="cal-ed-angv">${ang0}</span>°</label>
@@ -2407,7 +2427,7 @@ window.calViaInvertir=async (cod)=>{
 window.calViaCruces=async (cod)=>{
   if(!isAdmin) return;
   await calCargarEnlaces();
-  calCruceEditA=cod; calSel=cod; calSel2=null; if(calMap) calMap.data.setStyle(calEstiloVia);
+  calCruceEditA=cod; calContEditA=null; calSel=cod; calSel2=null; if(calMap) calMap.data.setStyle(calEstiloVia);
   const lista=(calCruces[cod]||[]).map(c=>calViaNombre[c]).filter(Boolean).slice(0,15).join(', ')||'—';
   calSetInfo(`<div class="cal-ficha">
     <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">🔗 Cruces de <b>${_escAttr(calViaNombre[cod]||'')}</b></div>
@@ -2431,6 +2451,35 @@ function calCruceToggle(a,b){
   setDoc(doc(db,'callejero','fixes'), {cruces:{[key]:val}}, {merge:true}).catch(()=>{ const x=$('cal-barra-info'); if(x) x.innerHTML='⚠️ No se pudo guardar.'; });
   setTimeout(()=>{ if(calCruceEditA===a){ calViaCruces(a); } }, 1100);
 }
+// Editar CONTINUACIONES de una calle (admin): calle larga que sigue con otro nombre.
+// Tocas la calle A, luego la calle B que la continúa; se guarda en los dos sentidos.
+window.calViaCont=(cod)=>{
+  if(!isAdmin) return;
+  calContEditA=cod; calCruceEditA=null; calSel=cod; calSel2=null; if(calMap) calMap.data.setStyle(calEstiloVia);
+  const g=(calFixes&&calFixes.vias&&calFixes.vias[cod])||{};
+  const lista=(g.cont||[]).map(c=>calViaNombre[c]).filter(Boolean).join(', ')||'—';
+  calSetInfo(`<div class="cal-ficha">
+    <div style="font-size:12px;color:#f59e0b;margin-bottom:6px">↔️ Continuación de <b>${_escAttr(calViaNombre[cod]||'')}</b></div>
+    <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px">Toca en el mapa la calle que <b>continúa</b> a esta (mismo eje, cambia de nombre). Si ya está marcada, la quito.</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px"><b>Continúa en:</b> ${_escAttr(lista)}</div>
+    <button class="btn-sm" style="background:rgba(255,255,255,0.08);color:#cbd5e1" onclick="calContFin()">✔ Terminar</button>
+  </div>`);
+};
+window.calContFin=()=>{ const a=calContEditA; calContEditA=null; calSel2=null; if(a!=null) calViaEditarForm(a); };
+function calContToggle(a,b){
+  if(!calFixes) calFixes={}; calFixes.vias=calFixes.vias||{};
+  const ga=calFixes.vias[a]||(calFixes.vias[a]={}); const gb=calFixes.vias[b]||(calFixes.vias[b]={});
+  const la=Array.isArray(ga.cont)?ga.cont.slice():[]; const lb=Array.isArray(gb.cont)?gb.cont.slice():[];
+  const ya=la.includes(b); let na, nb;
+  if(ya){ na=la.filter(x=>x!==b); nb=lb.filter(x=>x!==a); }
+  else { na=la.concat([b]); nb=lb.concat([a]); }
+  ga.cont=na; gb.cont=nb;
+  calSel2=b; calAsegurarVia(b); if(calMap) calMap.data.setStyle(calEstiloVia);
+  const bn=calViaNombre[b]||'esa calle';
+  const barra=$('cal-barra-info'); if(barra) barra.innerHTML = ya ? ('❌ Quitada la continuación con «'+bn+'».') : ('✅ «'+bn+'» marcada como continuación.');
+  setDoc(doc(db,'callejero','fixes'), {vias:{[a]:{cont:na},[b]:{cont:nb}}}, {merge:true}).catch(()=>{ const x=$('cal-barra-info'); if(x) x.innerHTML='⚠️ No se pudo guardar.'; });
+  setTimeout(()=>{ if(calContEditA===a){ calViaCont(a); } }, 1100);
+}
 // ======== DIBUJAR UNA CALLE NUEVA (admin) ========
 // El admin toca puntos en el mapa (A→B→…) y crea una calle real: se puede renombrar, cruzar y darle sentido.
 window.calNuevaCalle=()=>{
@@ -2438,7 +2487,7 @@ window.calNuevaCalle=()=>{
   calCerrarDrops();
   if(calModo!=='estudiar'){ calSetModo('estudiar'); }
   if(!calEditar) calToggleEditar();
-  calCruceEditA=null; calColocandoNombre=null; calTrazadoCod=null;
+  calCruceEditA=null; calContEditA=null; calColocandoNombre=null; calTrazadoCod=null;
   calDibujando=true; calDibujoPts=[]; if(calDibujoLine){ calDibujoLine.setMap(null); calDibujoLine=null; }
   const barra=$('cal-barra-info'); if(barra) barra.innerHTML='➕ <b>Nueva calle</b>: toca en el mapa los puntos por donde pasa (2 o más). Luego ponle nombre y guarda.';
   calNuevaCallePanel();
@@ -2505,7 +2554,7 @@ window.calNuevaCalleGuardar=()=>{
 // vértices (para ajustar el recorrido); los puntos huecos del medio añaden vértices.
 window.calViaTrazado=(cod)=>{
   if(!isAdmin) return;
-  calCruceEditA=null; calColocandoNombre=null; calDibujando=false; calDibujoPts=[];
+  calCruceEditA=null; calContEditA=null; calColocandoNombre=null; calDibujando=false; calDibujoPts=[];
   if(calTrazadoLine){ calTrazadoLine.setMap(null); calTrazadoLine=null; }
   calTrazadoCod=cod;
   const f=calFeatIndex[cod]; const path=[];
