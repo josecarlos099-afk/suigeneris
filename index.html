@@ -1013,6 +1013,7 @@ window.renderCallejero = () => {
       <div id="cal-app">
         <div class="cal-barra">
           <div class="cal-modos">
+            <button class="cal-modo-btn" id="cal-atras-btn" style="display:none;background:rgba(255,255,255,0.1)" onclick="calAtras()" title="Volver a la pantalla anterior">◀ Atrás</button>
             <div class="cal-drop">
               <button class="cal-modo-btn active" id="cal-drop-estudiar" onclick="calDrop('estudiar')">📖 Estudiar ▾</button>
               <div class="cal-drop-menu" id="cal-dropmenu-estudiar">
@@ -1067,7 +1068,7 @@ const CAL_CONLAB=[
 ];
 const CAL_PALETA=['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7'];
 let calMap=null, calModo='estudiar', calSel=null, calColores={}, calObjetivo=null, calAciertos=0, calFallos=0, _calMapsP=null, calCargando=false, calMudo=true;
-let calDistrito=null, calDistritos=[], calInfoBox=null, calInfoHtml='';
+let calDistrito=null, calDistritos=[], calInfoBox=null, calInfoHtml='', _calPanelHist=[];
 let calBarriosLayer=null, calBarriosCargado=false, calBarrios=[], calBarrioSel=null, calBarrioObj=null, calBarrioQuiz=false;
 let calViaNombre={}, calBarrioNombre={}, calViaBarrio=null, calBarrioVias=null, calBarrioRespSet=null, calZoomT=null;
 let calBBoxIndex={}, calFeatIndex={}, calEnMapa=new Set();
@@ -1077,13 +1078,27 @@ let calOrden=null, calOrdenCorrecto=[], calOrdenUser=[], calOrdenBaraja=[];
 let calOrdenMarkers=[], calOrdenSet=new Set();
 let calNombres=false, calLabelOverlay=null, calColocandoNombre=null, calCruceEditA=null, calDibujando=false, calDibujoPts=[], calDibujoLine=null, calTrazadoCod=null, calTrazadoLine=null;
 // Escribe el cartel de info DENTRO del mapa (visible también a pantalla completa)
-function calSetInfo(html){
-  calInfoHtml = html || '';
+function _calPintarInfo(){
   const ext=$('cal-info-ext');
   const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
   if(fs){ if(calInfoBox) calInfoBox.innerHTML=calInfoHtml; if(ext) ext.innerHTML=''; }
   else { if(ext) ext.innerHTML=calInfoHtml; if(calInfoBox) calInfoBox.innerHTML=''; }
 }
+function _calAtrasSync(){ const b=$('cal-atras-btn'); if(b) b.style.display=_calPanelHist.length?'':'none'; }
+function calSetInfo(html){
+  const nuevo = html || '';
+  // recuerda la pantalla anterior para el botón ◀ Atrás (solo paneles reales, no al limpiar ni al repintar lo mismo)
+  if(calInfoHtml && nuevo && nuevo!==calInfoHtml){ _calPanelHist.push(calInfoHtml); if(_calPanelHist.length>30) _calPanelHist.shift(); }
+  calInfoHtml = nuevo;
+  _calPintarInfo();
+  _calAtrasSync();
+}
+window.calAtras=()=>{
+  if(!_calPanelHist.length) return;
+  calInfoHtml = _calPanelHist.pop();   // restaura sin volver a apilar
+  _calPintarInfo();
+  _calAtrasSync();
+};
 
 function calCargarMaps(){
   if(window.google&&window.google.maps&&window.markerClusterer) return Promise.resolve();
@@ -1302,6 +1317,7 @@ function calEstiloVia(feature){
 }
 
 window.calSetModo=async (m)=>{
+  _calPanelHist=[];
   calModo=m; calSel=null; calSel2=null; calSelY=null; calOrdenSet.clear(); calLimpiarMarcadores();
   calRecLimpiarMarcas();
   document.querySelectorAll('.cal-modo-btn').forEach(b=>b.classList.toggle('active', b.dataset.m===m));
